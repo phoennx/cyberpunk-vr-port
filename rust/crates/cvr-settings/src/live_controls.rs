@@ -1184,6 +1184,11 @@ pub unsafe fn parse_line(line: *const c_char, v: &mut LiveControlsValues, s: *mu
                 v.xrReloadGlow = intValue;
                 break 'line;
             }
+            // Not a field of LiveControlsValues (its size is checked by the C++ half): written straight to its switch.
+            if (scan(line, c"xr_reload_trigger_grab = %d", &[ptr(&mut intValue)]) == 1i32) {
+                crate::reload_grab::set_trigger_grab(intValue != 0);
+                break 'line;
+            }
             if ((scan(line, c"xr_veh_head_offset_x=%f", &[ptr(&mut value)]) == 1i32) || (scan(line, c"xr_veh_head_offset_x = %f", &[ptr(&mut value)]) == 1i32)) {
                 v.xrVehHeadOffsetX = value;
                 break 'line;

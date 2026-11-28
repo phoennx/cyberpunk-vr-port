@@ -887,7 +887,7 @@ fn reach_publish(s: &State, c: &Ctx, near: Option<super::reload_reach::Near>, no
         travel: sc.f("travel", 1.0),
         radius: sc.f("previewRadius", 0.05),
         angle_max: sc.f("styleAngleMax", 60.0),
-        grab_with: sc.s("grabWith").unwrap_or("grip"),
+        grab_with: slide_grab_with(sc).unwrap_or("grip"),
         grabbed: s.frame.slide.grabbed,
         rack: s.frame.slide.rack,
         why: &why,
@@ -1128,7 +1128,7 @@ fn slide_grabbed(s: &mut State, c: &Ctx) {
     let sc = c.sc;
     let hh = s.frame.slide.hand.unwrap_or(c.free);
     let travel = sc.f("travel", 1.0);
-    if !squeeze(sc.s("grabWith"), hh) || s.frame.slide.trip {
+    if !squeeze(slide_grab_with(sc), hh) || s.frame.slide.trip {
         let sl = &mut s.frame.slide;
         (sl.grabbed, sl.releasing, sl.trip) = (false, true, false);
         if let (true, Some(rl), Some(lk)) = (sl.locked, sc.v3("restLocal"), sc.v3("lockLocal")) {
@@ -1253,7 +1253,8 @@ fn slide_free(s: &mut State, c: &Ctx) {
     let hx = c.h;
     let sp = c.sp.unwrap_or([0.0; 3]);
     let travel = sc.f("travel", 1.0);
-    if !grip_of(free) {
+    // the lock opens with the control the magazine is held by (the trigger under xr_reload_trigger_grab)
+    if !mag_squeeze(free) {
         s.frame.mag.grip_lock = false;
     }
     let (mut best, mut best_style, mut best_d) = (None::<J>, "-".to_string(), 1e9f64);
@@ -1362,7 +1363,12 @@ fn slide_free(s: &mut State, c: &Ctx) {
         s.frame.slide.style = best_style;
     }
     let mut md = s.frame.mag.snap_d.unwrap_or(-1.0);
-    let grab_with = sc.s("grabWith");
+    let grab_with = slide_grab_with(sc);
+    // The slide and the magazine squeezed with the same control share the lock that keeps the squeeze which seated a
+    // magazine (or racked the slide) from taking the other at once: the grip by default, the trigger for both under
+    // xr_reload_trigger_grab. A gun whose own config racks with the trigger while its magazine stays on the grip
+    // ignores the lock, as before.
+    let shared_lock = trigger_grab() || grab_with != Some("trigger");
     if grab_with == Some("trigger") && s.frame.mag.snap_dpre.unwrap_or(-1.0) >= 0.0 {
         md = s.frame.mag.snap_dpre.unwrap_or(-1.0);
     }
@@ -1375,6 +1381,10 @@ fn slide_free(s: &mut State, c: &Ctx) {
     }
     let prev_r = sc.f("previewRadius", 0.05);
     s.frame.slide.lt_near = grab_with == Some("trigger") && free == aim_hand() && (s.frame.slide.grabbed || (best.is_some() && best_d <= prev_r));
+    // under xr_reload_trigger_grab the two-hand hold, which takes no slide (above), keeps the aim trigger for aiming
+    if trigger_grab() && two_hand_owns_support && !s.frame.slide.grabbed {
+        s.frame.slide.lt_near = false;
+    }
     match &best {
         Some(g) if best_d <= prev_r && !mag_nearer && !two_hand_owns_support => {
             let touch = f64::from(super::belt::shared(if free == 0 { 154 } else { 160 }));
@@ -1384,7 +1394,7 @@ fn slide_free(s: &mut State, c: &Ctx) {
                 let gt = grip_target(c, g, true);
                 reach_mark(free, gt, Some(hx));
             }
-            if squeeze(grab_with, free) && (grab_with == Some("trigger") || !s.frame.mag.grip_lock) {
+            if squeeze(grab_with, free) && (!shared_lock || !s.frame.mag.grip_lock) {
                 // a shot may have been seen earlier in this same tick: the stroke chosen now is kept
                 let base: &'static J = if c.cfg.g("slide").present() { c.cfg.g("slide") } else { &EMPTY };
                 let stroke = slide_stroke(base, &mut s.frame.slide, &s.frame.mag);
@@ -1394,7 +1404,7 @@ fn slide_free(s: &mut State, c: &Ctx) {
                 sl.hand = Some(free);
                 sl.grip = Some(g.clone());
                 sl.hr = hx;
-                if grab_with != Some("trigger") {
+                if shared_lock {
                     s.frame.mag.grip_lock = true;
                 }
                 let sl = &mut s.frame.slide;
