@@ -276,6 +276,21 @@ fn qmul_n(a: &Q, b: &Q) -> Q {
     o
 }
 
+/// The SUPPORT controller as a two-hand grip looks for it (two_hand.rs update_support): the other hand's target built as
+/// its own arm builds it (VRIK_BuildViewHandTarget, the same sum the grip used before), then moved by the arm length
+/// (xr_arm_length_cm, arm.rs shift_hand_along_fingers) like the drawn hand. Without the shift the weapon hand and the
+/// drawn support hand moved while the controller the grip measured did not, so the foregrip caught a hand a few
+/// centimetres off where it was drawn. `side` 0 left, 1 right; `wrist` that hand's own wrist turn (no weapon in it).
+#[allow(clippy::too_many_arguments)]
+unsafe fn support_hand_target(side: i32, hand_idx: i32, view_pos: &V3, view_rot: &Q, pos: &V3, quat: &Q, scale: f32,
+                              off: &V3, wrist: &Q) -> V3 {
+    let mut target: V3 = [0.0; 3];
+    let mut hm: Q = [0.0; 4];
+    VRIK_BuildViewHandTarget(view_pos.as_ptr(), view_rot.as_ptr(), pos.as_ptr(), quat.as_ptr(), scale, off.as_ptr(),
+        target.as_mut_ptr(), hm.as_mut_ptr());
+    super::arm::shift_hand_along_fingers(side, hand_idx, &qmul_n(&hm, wrist), &mut target);
+    target
+}
 
 /// The work of one pose apply; `locked` reports whether g_PlayerPoseStateLock was taken (the hook releases it).
 #[no_mangle]
@@ -1277,10 +1292,9 @@ unsafe fn fresh_solve(bone_buf: *mut u8, track_buf: usize, track_count: u32, pos
                         off_r.as_ptr(), target.as_mut_ptr(), hm.as_mut_ptr());
                     super::arm::shift_hand_along_fingers(1, g_VRRightBoneIdx, &qmul_n(&hm, &wrist_r), &mut target);
                     {
-                        let lp = [sp(1), sp(2), sp(3)];
-                        let lmp = [lp[0] * g_VRScaleL, -lp[2] * g_VRScaleL, lp[1] * g_VRScaleL];
-                        let lrp = qrot(&rv_m, &lmp);
-                        let l_ctrl = [vp_m[0] + lrp[0] + g_VROffLX, vp_m[1] + lrp[1] + g_VROffLY, vp_m[2] + lrp[2] + g_VROffLZ];
+                        let wrist_support: Q = [g_VRWristL_I, g_VRWristL_J, g_VRWristL_K, g_VRWristL_R];
+                        let l_ctrl = support_hand_target(0, g_VRLeftBoneIdx, &vp_m, &rv_m, &[sp(1), sp(2), sp(3)],
+                            &[sp(4), sp(5), sp(6), sp(7)], g_VRScaleL, &[g_VROffLX, g_VROffLY, g_VROffLZ], &wrist_support);
                         // the weapon coming back into this hand first, then the hold measured, the kick, the support placed
                         if !cvr_anim_weapon_in_left_hand() {
                             CarryReturnRight(target.as_mut_ptr(), hm.as_mut_ptr(), wrist_r.as_ptr());
@@ -1487,10 +1501,9 @@ unsafe fn fresh_solve(bone_buf: *mut u8, track_buf: usize, track_count: u32, pos
                     // LEFT-HANDED THIS IS THE WEAPON HAND.
                     let weapon_hand_l = cvr_anim_weapon_in_left_hand();
                     if weapon_hand_l {
-                        let rp = [sp(9), sp(10), sp(11)];
-                        let rmp = [rp[0] * g_VRScaleR, -rp[2] * g_VRScaleR, rp[1] * g_VRScaleR];
-                        let rrp = qrot(&rv_m, &rmp);
-                        let r_ctrl = [vp_m[0] + rrp[0] + g_VROffRX, vp_m[1] + rrp[1] + g_VROffRY, vp_m[2] + rrp[2] + g_VROffRZ];
+                        let wrist_support: Q = [g_VRWristR_I, g_VRWristR_J, g_VRWristR_K, g_VRWristR_R];
+                        let r_ctrl = support_hand_target(1, g_VRRightBoneIdx, &vp_m, &rv_m, &[sp(9), sp(10), sp(11)],
+                            &[sp(12), sp(13), sp(14), sp(15)], g_VRScaleR, &[g_VROffRX, g_VROffRY, g_VROffRZ], &wrist_support);
                         solve_weapon_hand_pose(target.as_mut_ptr(), hm.as_mut_ptr(), wrist_l.as_ptr(), r_ctrl.as_ptr(), rv_m.as_ptr());
                         built_weapon_pose = true;
                     }
