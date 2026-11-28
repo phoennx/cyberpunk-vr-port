@@ -1,6 +1,8 @@
 //! xr_slide_grab_zone: the size of the zone in which the free hand takes a slide or a bolt, in percent of each weapon's
 //! own radius (`previewRadius` in cvr-ffi mechanics/reload_data.json, 5 cm on most guns). 100 (the default) keeps the
-//! tuned radii; up to 300 widens every gun's zone alike (cvr-ffi mechanics/reload_core.rs `slide_radius`). Kept here
+//! tuned radii; up to 300 widens every gun's zone alike (cvr-ffi mechanics/reload_core.rs `slide_radius`). The same
+//! factor widens the reach of the two-handed hold (xr_two_hand_radius, cvr-rig vrik/two_hand.rs `reach_radius`), which
+//! is as hard to hit for the same reason; the ini key keeps its first name so saved settings carry over. Kept here
 //! outside the mirrored LiveControls structs so their layouts, which the C++ half checks by size, stay as they are: the
 //! settings poll writes it as it reads vrport.ini (live_controls.rs), the overlay reads and writes it in place.
 use core::sync::atomic::AtomicI32;

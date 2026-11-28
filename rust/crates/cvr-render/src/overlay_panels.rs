@@ -2757,7 +2757,7 @@ ON  - the weapon stays in the drawing hand only while its grip is held:
     // Not a LiveControlsUiState field (cvr_settings::slide_grab): switched in place, the ini written by `changed`.
     let mut slide_zone = cvr_settings::slide_grab::zone_percent();
     if ui::slider_int_fmt(
-        c"Slide grab zone",
+        c"Grab zone (slide, two hands)",
         &mut slide_zone,
         cvr_settings::slide_grab::MIN_PERCENT,
         cvr_settings::slide_grab::MAX_PERCENT,
@@ -2767,9 +2767,11 @@ ON  - the weapon stays in the drawing hand only while its grip is held:
         changed = true;
     }
     ui::tooltip(
-        c"How far from the slide or the bolt the free hand may be to take it, for every gun.
-100%% (default) = each gun's own zone (5 cm on most, up to 8 cm).
-200%% = twice as far (10 cm on most guns), 300%% = three times.
+        c"How far the free hand may be from the gun to take hold of it, for every gun:
+- the slide or the bolt (5 cm on most guns, up to 8 cm);
+- the two-handed hold on the handguard (xr_two_hand_radius, 6 cm).
+100%% (default) = those zones as they are.
+200%% = twice as far (10 cm / 12 cm), 300%% = three times.
 A magazine nearer to the hand than the slide is still taken first.",
     );
     changed |= checkbox_int(c"Reload highlight", &mut st.xrReloadGlow);

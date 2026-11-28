@@ -649,6 +649,14 @@ unsafe fn place_attachment(target: &V3, bone: &Q, a: &Attachment) {
     SUP_PREV_HAVE = true;
 }
 
+/// How near the support hand must come to a hold to take it: xr_two_hand_radius (6 cm by default) widened by the same
+/// grab-zone slider as the slides and bolts (xr_slide_grab_zone, cvr_settings::slide_grab, 100 to 300 percent).
+fn reach_radius() -> f32 {
+    // SAFETY: a plain f32 the settings poll writes on this same render thread.
+    let base = unsafe { CyberpunkVR_TwoHandRadius };
+    base * cvr_settings::slide_grab::zone_scale() as f32
+}
+
 /// UpdateSupport: reach, steering and release measured against the controllers, with the weapon hand built from its
 /// own controller (`hm` model space, +Y the barrel, turned by the support hand's steer); the selected attachment in the
 /// wrist's frame, for placement on the weapon hand's final pose.
@@ -822,7 +830,7 @@ unsafe fn update_support(targetR: *const f32, hm: *mut f32, wristR: *const f32, 
                 steer_reset();
                 return None;
             }
-            if cur_k < 0 || !avail(cur_k) || CyberpunkVR_TwoHandBlend <= 0.01 || best_d <= CyberpunkVR_TwoHandRadius {
+            if cur_k < 0 || !avail(cur_k) || CyberpunkVR_TwoHandBlend <= 0.01 || best_d <= reach_radius() {
                 CUR = CAND[best as usize];
                 cur_k = best;
             }
@@ -854,7 +862,7 @@ unsafe fn update_support(targetR: *const f32, hm: *mut f32, wristR: *const f32, 
     CyberpunkVR_DebugTwoHandDist = dist;
 
     // ENGAGE on a fresh squeeze inside the radius; HOLD until it is released.
-    let in_range = dist >= 0.0 && dist <= CyberpunkVR_TwoHandRadius;
+    let in_range = dist >= 0.0 && dist <= reach_radius();
     let mut engaged_now = false;
     if CyberpunkVR_TwoHandActive != 0 {
         if !pressed && GRIP_MISSING_MS >= GRIP_SAMPLE_GRACE_MS {
