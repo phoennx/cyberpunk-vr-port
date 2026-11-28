@@ -881,7 +881,12 @@ unsafe fn update_support(targetR: *const f32, hm: *mut f32, wristR: *const f32, 
     }
     // THE STANDARD PISTOL SUPPORT POINT IS A POSE, not a second orientation controller (main's 10eaa388c): the captured
     // fingers, the weld and the supported recoil stay; explicit absolute aiming remains, fore-end grips keep steering.
-    let steer = CyberpunkVR_TwoHandAim != 0 && !(CyberpunkVR_WeaponClass == 1 && CyberpunkVR_TwoHandAim == 1);
+    // THE DIRECT AIM (xr_two_hand_direct): a long gun -- rifle, shotgun, precision rifle -- points along the line from the
+    // weapon hand to the support hand, all of it, whatever xr_two_hand_aim says. Pistols keep their pose: their support
+    // hand wraps the grip, too close to the weapon hand to give the barrel a direction.
+    let direct = cvr_settings::two_hand_direct::enabled() && (2..=4).contains(&CyberpunkVR_WeaponClass);
+    let steer =
+        direct || (CyberpunkVR_TwoHandAim != 0 && !(CyberpunkVR_WeaponClass == 1 && CyberpunkVR_TwoHandAim == 1));
     if !steer || LAST_FAMILY != PRIMARY {
         steer_reset();
     }
@@ -911,8 +916,21 @@ unsafe fn update_support(targetR: *const f32, hm: *mut f32, wristR: *const f32, 
             AIM_X = 1.2;
         }
     }
+    // THE DIRECT STEER: no leverage, deadzone, low-pass or ceiling -- the hold's direction turned onto the support hand's
+    // every pass, so two hands side by side show the gun in profile. Only the weight spring above eases it in and out.
+    // A pass without a direction (hands together, or the support hand behind the weapon hand) keeps the last turn.
+    if direct && CyberpunkVR_TwoHandActive != 0 {
+        if let Some(la) = left_at {
+            let d = [la[0] - target_r[0], la[1] - target_r[1], la[2] - target_r[2]];
+            let support_local = quat_rotate_vec(&quat_conj(&bone), &d);
+            if let Some((axis, ang)) = crate::two_hand_aim::direct_steer(&hold_off, &support_local) {
+                STEER_AXIS = axis;
+                STEER_ANG = ang;
+            }
+        }
+    }
     // THE STEER, measured only while the hand is on the weapon, low-passed in the bone's own frame.
-    if steer && CyberpunkVR_TwoHandActive != 0 {
+    else if steer && CyberpunkVR_TwoHandActive != 0 {
         if let Some(la) = left_at {
             let rl = sqrt(held_off[0] * held_off[0] + held_off[1] * held_off[1] + held_off[2] * held_off[2]);
             let d = [la[0] - target_r[0], la[1] - target_r[1], la[2] - target_r[2]];

@@ -865,6 +865,7 @@ pub unsafe extern "C" fn cvr_persist_live_controls_ui_state(state: *const LiveCo
         c"xr_two_hand_aim_release_ms=%.1f\n",
         g!(CyberpunkVR_TwoHandAimReleaseMs),
     );
+    o.i(c"xr_two_hand_direct=%d\n", b(cvr_settings::two_hand_direct::enabled()));
     o.f(c"xr_carry_radius=%.3f\n", g!(CyberpunkVR_CarryGripRadius));
     o.f(c"xr_recoil_rifle_rise=%.3f\n", g!(CyberpunkVR_RifleRiseMul));
     o.f(c"xr_recoil_rifle_back=%.3f\n", g!(CyberpunkVR_RifleBackMul));

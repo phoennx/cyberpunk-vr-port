@@ -909,6 +909,11 @@ pub unsafe fn parse_line(line: *const c_char, v: &mut LiveControlsValues, s: *mu
                 v.xrTwoHandAimRelease = value;
                 break 'line;
             }
+            // Not a field of LiveControlsValues (its size is checked by the C++ half): written straight to its value.
+            if (scan(line, c"xr_two_hand_direct = %d", &[ptr(&mut intValue)]) == 1i32) {
+                crate::two_hand_direct::set_enabled(intValue != 0);
+                break 'line;
+            }
             if ((scan(line, c"xr_carry_radius=%f", &[ptr(&mut value)]) == 1i32) || (scan(line, c"xr_carry_radius = %f", &[ptr(&mut value)]) == 1i32)) {
                 v.xrCarryRadius = value;
                 break 'line;

@@ -143,7 +143,8 @@ Each hand is independent: hold the wheel with one and keep a gun in the other.
 
 - **Aim with the real gun** — bullets and projectiles leave the muzzle; shotgun spread stays spread.
 - **Recoil in the hands**, not the camera — every weapon kicks by its own amount.
-- **Two-handed grip** — the support hand steadies the aim and cuts the kick.
+- **Two-handed grip** — the support hand steadies the aim and cuts the kick (*Aim between both hands* points a long
+  gun along the line between your hands, as in other VR shooters).
 - **Physical reload** — pull the magazine, push a new one home, rack the slide. All weapons tuned one by one,
   the Overture revolver with its cylinder, ejected cases and speedloader. The gun glows amber where it wants your
   hand next.
