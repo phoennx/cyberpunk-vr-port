@@ -890,6 +890,7 @@ pub unsafe extern "C" fn cvr_persist_live_controls_ui_state(state: *const LiveCo
     o.f(c"xr_openxr_vehicle_haptic_gain=%.3f\n", haptic_route::vehicle_gain());
     o.i(c"xr_vehicle_audio_channels=%d\n", haptic_route::vehicle_audio_channels());
     o.i(c"xr_vehicle_audio_require_grip=%d\n", haptic_route::vehicle_audio_require_grip() as i32);
+    o.i(c"xr_weapon_hold_grip=%d\n", cvr_settings::weapon_grip::hold_to_keep() as i32);
     o.i(c"xr_haptics=%d\n", g!(CyberpunkVR_Haptics));
     o.f(c"xr_haptic_scale=%.3f\n", g!(CyberpunkVR_HapticScale));
     o.f(

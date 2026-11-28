@@ -979,6 +979,11 @@ pub unsafe fn parse_line(line: *const c_char, v: &mut LiveControlsValues, s: *mu
             if (scan(line, c"xr_vehicle_audio_require_grip = %d", &[ptr(&mut v.xrVehicleAudioRequireGrip)]) == 1i32) {
                 break 'line;
             }
+            // Not a field of LiveControlsValues (its size is checked by the C++ half): written straight to its switch.
+            if (scan(line, c"xr_weapon_hold_grip = %d", &[ptr(&mut intValue)]) == 1i32) {
+                crate::weapon_grip::set_hold_to_keep(intValue != 0);
+                break 'line;
+            }
             if (scan(line, c"xr_openxr_vehicle_haptic_gain = %f", &[ptr(&mut value)]) == 1i32) {
                 v.xrOpenXrVehicleHapticGain = value;
                 break 'line;

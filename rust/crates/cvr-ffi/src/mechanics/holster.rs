@@ -533,6 +533,65 @@ struct Prefs {
     /// read from holster_places.json (once, as holsters.lua's loadPrefs at load)
     loaded: bool,
 }
+/// xr_weapon_hold_grip (cvr_settings::weapon_grip): the drawing hand keeps its weapon only while its grip is held.
+/// A hold counts once the grip has the weapon -- a draw it started, or a weapon already in the hand when it closed --
+/// and its release puts the weapon away; a draw still on its way when the hand opens is put away as it arrives
+/// (within IN_HAND_WAIT). A hold whose grip was taken by something else (a throw wound up, the wheel, a belt grenade,
+/// a cigarette) or that already put the weapon back at a holster puts nothing away.
+#[derive(Default, Debug, PartialEq)]
+struct HoldGrip {
+    armed: bool,
+    forfeit: bool,
+    /// seconds left to put away a weapon drawn by a hold already released
+    wait: f64,
+}
+impl HoldGrip {
+    /// Whether this frame needs the weapon and the grip's owner asked (a release or a wait to finish).
+    fn busy(&self) -> bool {
+        self.armed || self.forfeit || self.wait > 0.0
+    }
+    /// The grip started a draw: the weapon is the hold's before the game has it in the hand.
+    fn drawn(&mut self) {
+        if !self.forfeit {
+            self.armed = true;
+        }
+    }
+    /// The grip did something else with the weapon (put it back at its holster, went to the wheel): this hold is spent.
+    fn forfeit(&mut self) {
+        *self = HoldGrip { forfeit: true, ..HoldGrip::default() };
+    }
+    /// One frame of the drawing hand: true when its weapon is to be put away now. `owned`: the grip belongs elsewhere.
+    fn step(&mut self, dt: f64, grip: bool, owned: bool, weapon: bool) -> bool {
+        if grip {
+            self.wait = 0.0;
+            if owned {
+                self.forfeit();
+            } else if weapon && !self.forfeit {
+                self.armed = true;
+            }
+            return false;
+        }
+        if self.armed || self.forfeit {
+            let armed = self.armed && !self.forfeit;
+            *self = HoldGrip::default();
+            if armed && !owned {
+                if weapon {
+                    return true;
+                }
+                self.wait = IN_HAND_WAIT;
+            }
+            return false;
+        }
+        if self.wait > 0.0 {
+            self.wait = (self.wait - dt).max(0.0);
+            if weapon {
+                self.wait = 0.0;
+                return true;
+            }
+        }
+        false
+    }
+}
 #[derive(Default)]
 struct Simple {
     cache_l: Option<&'static str>,
@@ -540,6 +599,7 @@ struct Simple {
     since_scan: f64,
     grip_prev: bool,
     cooldown: f64,
+    hold: HoldGrip,
 }
 struct State {
     t: f64,
@@ -557,6 +617,7 @@ struct State {
     in_hand_at: HashMap<u64, f64>,
     hold_read: HashMap<u64, Option<Pose>>,
     grip_prev: [bool; 2],
+    hold: HoldGrip,
     looks: HashMap<u64, String>,
     hidden_real: HashMap<u64, HiddenReal>,
     scene: bool,
@@ -1811,6 +1872,10 @@ fn pull_tick(s: &mut State, pl: &Handle, grip: bool) {
         if let Some(c) = s.copies.get(&key) {
             draw(pl, c);
         }
+        let draw_side = if draw_left() { 0 } else { 1 };
+        if side == draw_side {
+            s.hold.drawn();
+        }
         s.cooldown = COOLDOWN;
     }
 }
@@ -1878,6 +1943,9 @@ fn grab(s: &mut State, pl: &Handle, held: &HashSet<u64>, real: &HashMap<u64, Han
             }
         }
         holster_held(pl);
+        if side == draw_side {
+            s.hold.forfeit();
+        }
         s.cooldown = COOLDOWN;
         return;
     }
@@ -1899,9 +1967,49 @@ fn grab(s: &mut State, pl: &Handle, held: &HashSet<u64>, real: &HashMap<u64, Han
     if let Some(c) = s.copies.get(&nk) {
         draw(pl, c);
     }
+    if side == draw_side {
+        s.hold.drawn();
+    }
     s.cooldown = COOLDOWN;
 }
-fn hand(s: &mut State, pl: &Handle, held: &HashSet<u64>, real: &HashMap<u64, Handle>, enabled: bool) {
+/// xr_weapon_hold_grip's put-away: the copy in the drawing hand (and its pair's partner) goes home as a grip at its
+/// holster puts it, and the game's weapon is holstered; a weapon with no copy on the body is only holstered.
+fn put_away(s: &mut State, pl: &Handle, held: &HashSet<u64>, real: &HashMap<u64, Handle>, draw_side: i32) {
+    let mine = |c: &&Copy| reachable(c) && side_of_copy(c, draw_side) == draw_side && in_hand(c, held, real) && held.contains(&c.key);
+    let key = s.copies.values().find(mine).map(|c| c.key);
+    if let Some(k) = key {
+        let other = s.copies.get(&k).and_then(|c| partner_of(s, c));
+        stow(s, pl, k, draw_side, real.get(&k));
+        if let Some(ok) = other {
+            if let Some(o) = s.copies.get(&ok) {
+                if reachable(o) && real.contains_key(&ok) {
+                    let os = side_of_copy(o, draw_side);
+                    stow(s, pl, ok, os, real.get(&ok));
+                }
+            }
+        }
+    }
+    holster_held(pl);
+    log!("[Holster] the drawing hand opened: put away (xr_weapon_hold_grip, from Rust)\n");
+    s.cooldown = COOLDOWN;
+}
+/// xr_weapon_hold_grip in the immersive holsters: the drawing hand's grip this frame. The weapon and the grip's owner
+/// are only asked while the grip is held or a hold is being settled.
+fn hold_tick(s: &mut State, pl: &Handle, held: &HashSet<u64>, real: &HashMap<u64, Handle>, grip: bool, draw_side: i32, dt: f64) {
+    if !cvr_settings::weapon_grip::hold_to_keep() {
+        s.hold = HoldGrip::default();
+        return;
+    }
+    if !grip && !s.hold.busy() {
+        return;
+    }
+    let owned = grip && grip_owned_elsewhere(pl, draw_side == 0);
+    let weapon = !active_weapon(pl).is_null();
+    if s.hold.step(dt, grip, owned, weapon) && s.pull.is_none() {
+        put_away(s, pl, held, real, draw_side);
+    }
+}
+fn hand(s: &mut State, pl: &Handle, held: &HashSet<u64>, real: &HashMap<u64, Handle>, enabled: bool, dt: f64) {
     let draw_side = if draw_left() { 0 } else { 1 };
     let mut grips = [false; 2];
     let mut edges = [false; 2];
@@ -1916,8 +2024,14 @@ fn hand(s: &mut State, pl: &Handle, held: &HashSet<u64>, real: &HashMap<u64, Han
         if let Some(k) = s.pull.as_ref().map(|p| p.key) {
             end_pull(s, Some(k));
         }
+        // A hold does not outlive a scene, a vehicle or the simple holsters: its release there puts nothing away.
+        if s.hold.busy() || grips[draw_side as usize] {
+            s.hold.forfeit();
+        }
         return;
     }
+    // Before the draws and the put-backs below, which tell the hold what this frame's grip did (drawn, forfeit).
+    hold_tick(s, pl, held, real, grips[draw_side as usize], draw_side, dt);
     if let Some(p) = &s.pull {
         let g = grips[p.side as usize];
         pull_tick(s, pl, g);
@@ -1972,12 +2086,12 @@ fn update(s: &mut State, dt: f64, enabled: bool) -> R<()> {
     release_tick(s);
     let pl = player();
     if pl.is_null() {
-        hand(s, &pl, &HashSet::new(), &HashMap::new(), false);
+        hand(s, &pl, &HashSet::new(), &HashMap::new(), false, dt);
         return Ok(());
     }
     let pd = player_data(&pl);
     if pd.is_null() {
-        hand(s, &pl, &HashSet::new(), &HashMap::new(), false);
+        hand(s, &pl, &HashSet::new(), &HashMap::new(), false, dt);
         if DIAG_PD.first() {
             let es = h(&super::game_system("GetScriptableSystemsContainer"), "Get", &[cn("EquipmentSystem")]);
             log!("[mechanics] holsters: no EquipmentSystem player data (the system {})\n", if es.is_null() { "not found" } else { "found" });
@@ -1996,7 +2110,7 @@ fn update(s: &mut State, dt: f64, enabled: bool) -> R<()> {
     learn_holds(s, &pl, &real, if draw_left() { 0 } else { 1 });
     settle_shells(s);
     let enabled = enabled && !s.scene;
-    hand(s, &pl, &held, &real, enabled);
+    hand(s, &pl, &held, &real, enabled, dt);
     grasp_tick(s, dt);
     if !s.reported && s.copies.values().any(|c| c.attached) {
         s.reported = true;
@@ -2039,6 +2153,7 @@ fn release(s: &mut State) {
     s.copies.clear();
     s.shells.clear();
     s.pull = None;
+    s.hold.forfeit();
 }
 
 // ---------------------------------------------------------------- simple.lua
@@ -2074,12 +2189,16 @@ fn simple_update(s: &mut Simple, dt: f64) {
     s.cooldown = (s.cooldown - dt).max(0.0);
     let pl = player();
     if pl.is_null() || super::smoke::has_cig(&pl) {
+        if s.hold.busy() {
+            s.hold.forfeit();
+        }
         return;
     }
     let left = draw_left();
     let grip_slot = if left { 155 } else { 49 };
     if ((f64::from(shared(163)) / if left { 2.0 } else { 1.0 }).floor() as i64) % 2 == 1 {
         s.grip_prev = shared(grip_slot) > 0.5;
+        s.hold.forfeit();
         return;
     }
     s.since_scan += dt;
@@ -2090,6 +2209,20 @@ fn simple_update(s: &mut Simple, dt: f64) {
     let g = shared(grip_slot) > 0.5;
     let edge = g && !s.grip_prev;
     s.grip_prev = g;
+    // xr_weapon_hold_grip, as in the immersive holsters (hold_tick): before this frame's draw or put-back below.
+    if !cvr_settings::weapon_grip::hold_to_keep() {
+        s.hold = HoldGrip::default();
+    } else if g || s.hold.busy() {
+        let w = active_weapon(&pl);
+        let throw = !w.is_null() && super::melee_throw::ready(&pl, &w);
+        let owned = g && (BELT_REACH[usize::from(!left)].load(Ordering::Relaxed) || throw);
+        if s.hold.step(dt, g, owned, !w.is_null()) {
+            holster_held(&pl);
+            log!("[Holster] simple: the drawing hand opened: put away (xr_weapon_hold_grip)\n");
+            s.cooldown = 0.6;
+            return;
+        }
+    }
     if !edge || s.cooldown > 0.0 {
         return;
     }
@@ -2128,6 +2261,7 @@ fn simple_update(s: &mut Simple, dt: f64) {
         if !right_item.is_null() {
             call(if melee_in_hand() { "VRHolsterMelee" } else { "VRUnequipWeapon" });
             log!("[Holster] simple -> HOLSTER\n");
+            s.hold.forfeit();
         } else {
             call(match zone {
                 "B" => "VREquipPrimaryWeapon",
@@ -2135,6 +2269,7 @@ fn simple_update(s: &mut Simple, dt: f64) {
                 _ => "VREquipWeaponSlot3",
             });
             log!("[Holster] simple -> equip slot for zone {zone}\n");
+            s.hold.drawn();
         }
         s.cooldown = 0.6;
         return;
@@ -2149,12 +2284,14 @@ fn simple_update(s: &mut Simple, dt: f64) {
     log!("[Holster] grip zone={zone} cls={cls} dR={dr:.2} dL={dl:.2} dB={db:.2} hasWpn={}\n", !right_item.is_null());
     if !right_item.is_null() {
         call(if melee_in_hand() { "VRHolsterMelee" } else { "VRUnequipWeapon" });
+        s.hold.forfeit();
     } else {
         call(match cls {
             "melee" => "VREquipMeleeWeapon",
             "primary" => "VREquipPrimaryWeapon",
             _ => "VREquipOneHandedRangedWeapon",
         });
+        s.hold.drawn();
     }
     s.cooldown = 0.6;
 }
@@ -2176,6 +2313,7 @@ fn new_state() -> State {
         in_hand_at: HashMap::new(),
         hold_read: HashMap::new(),
         grip_prev: [false; 2],
+        hold: HoldGrip::default(),
         looks: HashMap::new(),
         hidden_real: HashMap::new(),
         scene: false,
@@ -2394,4 +2532,88 @@ pub(in crate::mechanics) fn equip_helper(pl: &Handle, name: &str) {
         }
     };
     equip_request(pl, action);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{HoldGrip, IN_HAND_WAIT};
+    const DT: f64 = 1.0 / 90.0;
+
+    #[test]
+    fn a_held_weapon_goes_away_when_the_hand_opens() {
+        let mut h = HoldGrip::default();
+        // drawn by the grip: the game's weapon arrives a few frames later while the grip is still held
+        h.drawn();
+        assert!(!h.step(DT, true, false, false));
+        assert!(!h.step(DT, true, false, true));
+        assert!(h.step(DT, false, false, true));
+        // nothing more once it is put away
+        assert!(!h.busy());
+        assert!(!h.step(DT, false, false, false));
+    }
+
+    #[test]
+    fn a_draw_released_early_is_put_away_as_it_arrives() {
+        let mut h = HoldGrip::default();
+        h.drawn();
+        assert!(!h.step(DT, false, false, false));
+        assert!(h.busy());
+        assert!(!h.step(DT, false, false, false));
+        assert!(h.step(DT, false, false, true));
+        // a draw that never comes is forgotten after IN_HAND_WAIT
+        let mut h = HoldGrip::default();
+        h.drawn();
+        h.step(DT, false, false, false);
+        let mut t = 0.0;
+        while t < IN_HAND_WAIT + 0.1 {
+            assert!(!h.step(DT, false, false, false));
+            t += DT;
+        }
+        assert!(!h.busy());
+        assert!(!h.step(DT, false, false, true));
+    }
+
+    #[test]
+    fn a_wheel_weapon_stays_until_the_grip_takes_it() {
+        let mut h = HoldGrip::default();
+        // a weapon in the hand from the wheel, the grip open: it stays
+        for _ in 0..10 {
+            assert!(!h.step(DT, false, false, true));
+        }
+        // the grip closes on it, then opens
+        assert!(!h.step(DT, true, false, true));
+        assert!(h.step(DT, false, false, true));
+    }
+
+    #[test]
+    fn a_grip_taken_elsewhere_puts_nothing_away() {
+        // a throw wound up while the weapon is held: the release throws, it does not holster
+        let mut h = HoldGrip::default();
+        h.drawn();
+        assert!(!h.step(DT, true, false, true));
+        assert!(!h.step(DT, true, true, true));
+        assert!(!h.step(DT, true, false, true));
+        assert!(!h.step(DT, false, false, true));
+        assert!(!h.busy());
+        // a grip that put the weapon back at its holster
+        let mut h = HoldGrip::default();
+        assert!(!h.step(DT, true, false, true));
+        h.forfeit();
+        assert!(!h.step(DT, true, false, true));
+        assert!(!h.step(DT, false, false, true));
+        // the next hold counts again
+        assert!(!h.step(DT, true, false, true));
+        assert!(h.step(DT, false, false, true));
+    }
+
+    #[test]
+    fn closing_the_hand_again_cancels_the_wait() {
+        let mut h = HoldGrip::default();
+        h.drawn();
+        h.step(DT, false, false, false);
+        // squeezed again before the weapon arrived: it is held now, kept until this grip opens
+        assert!(!h.step(DT, true, false, false));
+        assert!(!h.step(DT, true, false, true));
+        assert!(h.step(DT, false, false, true));
+    }
 }

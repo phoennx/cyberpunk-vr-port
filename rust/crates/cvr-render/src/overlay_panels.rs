@@ -2706,6 +2706,20 @@ Off = the game only sees a physical pad / nothing.",
 OFF - no weapons on the body, fixed slot per zone:
       over-shoulder = EquipmentSlot1, right hip = Slot2, left hip = Slot3.",
     );
+    // Not a LiveControlsUiState field (cvr_settings::weapon_grip): switched in place, the ini written by `changed`.
+    let mut hold_grip = cvr_settings::weapon_grip::hold_to_keep();
+    if ui::checkbox(c"Hold grip to keep the weapon", &mut hold_grip) {
+        cvr_settings::weapon_grip::set_hold_to_keep(hold_grip);
+        changed = true;
+    }
+    ui::tooltip(
+        c"OFF - (default) a weapon drawn with the grip stays in the hand once the
+      grip is released; grip at its holster again to put it away.
+ON  - the weapon stays in the drawing hand only while its grip is held:
+      open the hand and it is put away. A weapon taken from the weapon
+      wheel stays until that grip is squeezed and released once.
+      Not while the grip is busy elsewhere (throw wound up, wheel, belt grenade).",
+    );
 
     ui::separator();
     ui::text_unformatted(c"Physical reload");

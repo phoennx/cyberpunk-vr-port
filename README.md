@@ -71,7 +71,7 @@ Keyboard:
 | <img src="docs/controls/icons/a.svg" alt="A" height="40"> | Jump |
 | <img src="docs/controls/icons/x.svg" alt="X" height="40"> | Interact · reload |
 | <img src="docs/controls/icons/rt.svg" alt="Right trigger" height="40"> / <img src="docs/controls/icons/lt.svg" alt="Left trigger" height="40"> | Fire / aim (the left trigger also blocks with a melee weapon) |
-| <img src="docs/controls/icons/holster.svg" alt="Hand at a holster" height="40"> + <img src="docs/controls/icons/rg.svg" alt="Grip" height="40"> | **Draw / holster** a weapon at its place on the body |
+| <img src="docs/controls/icons/holster.svg" alt="Hand at a holster" height="40"> + <img src="docs/controls/icons/rg.svg" alt="Grip" height="40"> | **Draw / holster** a weapon at its place on the body (with *Hold grip to keep the weapon* on: keep squeezing to hold it, open the hand to put it away) |
 | <img src="docs/controls/icons/y.svg" alt="Y" height="40"> tap | Next weapon |
 | <img src="docs/controls/icons/y.svg" alt="Y" height="40"> <img src="docs/controls/icons/hold.svg" alt="held" height="40"> | **VR weapon wheel**: point at a weapon, cyberware, a grenade or a consumable and let go |
 | <img src="docs/controls/icons/b.svg" alt="B" height="40"> weapon in hand | **Drop the magazine** (squeeze the free grip at the magazine to catch it) |
