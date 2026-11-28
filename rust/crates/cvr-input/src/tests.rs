@@ -521,9 +521,9 @@ fn gadget_chord_holds_rb() {
 
 mod prompts_tests {
     use crate::prompts::*;
-    const FOOT: Place = Place { menu: false, mounted: false, click_sprint: false };
-    const MENU: Place = Place { menu: true, mounted: false, click_sprint: false };
-    const CAR: Place = Place { menu: false, mounted: true, click_sprint: false };
+    const FOOT: Place = Place { menu: false, mounted: false, click_sprint: false, swap_jump_dash: false };
+    const MENU: Place = Place { menu: true, mounted: false, click_sprint: false, swap_jump_dash: false };
+    const CAR: Place = Place { menu: false, mounted: true, click_sprint: false, swap_jump_dash: false };
     #[test]
     fn the_dpad_is_a_sticks_push_and_rb_the_sticks_click() {
         assert_eq!(chord_part("dpad_up", "UseConsumable", false, FOOT), Some(("right_axis_up".into(), CHORD_DPAD)));
@@ -558,6 +558,18 @@ mod prompts_tests {
         assert_eq!(chord_part("left_thumb", "ToggleSprint", false, click), None);
         assert_eq!(chord_part("b", "Exit", false, CAR), None);
         assert_eq!(chord_part("b", "", false, FOOT), None);
+    }
+    #[test]
+    fn jump_and_dash_traded() {
+        let swapped = Place { swap_jump_dash: true, ..FOOT };
+        assert_eq!(chord_part("a", "Jump", false, FOOT), None);
+        assert_eq!(chord_part("a", "Jump", false, swapped), Some(("right_axis_up".into(), 0)));
+        assert_eq!(chord_part("b", "Dodge", false, swapped), Some(("a".into(), 0)));
+        assert_eq!(chord_part("b", "UI_FakeDodge", false, swapped), Some(("a".into(), 0)));
+        // the crouch keeps its stick; a car and a menu keep their buttons
+        assert_eq!(chord_part("right_thumb", "ToggleCrouch", false, swapped), Some(("right_axis_down".into(), 0)));
+        assert_eq!(chord_part("a", "Jump", false, Place { swap_jump_dash: true, ..CAR }), None);
+        assert_eq!(chord_part("a", "Jump", false, Place { swap_jump_dash: true, ..MENU }), None);
     }
     #[test]
     fn a_car_has_its_own_controls() {

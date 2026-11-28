@@ -950,6 +950,8 @@ pub mod prompts {
         pub mounted: bool,
         /// The sprint is the stick's click (else the left stick pushed to its stop).
         pub click_sprint: bool,
+        /// Jump and dash traded (xr_swap_jump_dash): the jump is the right stick pushed up, the dash A.
+        pub swap_jump_dash: bool,
     }
 
     /// The glyph of the physical control that gives the pad button `part` names for `action` (the display's input action,
@@ -962,6 +964,7 @@ pub mod prompts {
     ///   LB / RB     in a menu the grips (the icon replaced);
     ///   R3          in the scanner the right trigger (the tag);
     ///   B, R3       the dash is the right stick pushed up, the crouch pushed down;
+    ///   A, B        with jump and dash traded, the jump is the right stick pushed up and the dash A;
     ///   L3          the sprint is the left stick pushed up (unless it is set to the click).
     ///
     /// The chords are physical controls, never traded again for a left-hander; the controls alone are the merge's roles and
@@ -1005,6 +1008,8 @@ pub mod prompts {
             },
             "left_shoulder" if at.menu => Some((part.to_string(), GRIP_LEFT)),
             "right_thumb" if action == "TagButton" => Some(("right_trigger".into(), 0)),
+            "a" if at.swap_jump_dash && action == "Jump" &&!at.mounted && !at.menu => Some(("right_axis_up".into(), 0)),
+            "b" if at.swap_jump_dash && matches!(action, "Dodge" | "Dodge_Tutorial" | "UI_FakeDodge") && !at.mounted && !at.menu => Some(("a".into(), 0)),
             "b" if matches!(action, "Dodge" | "Dodge_Tutorial" | "UI_FakeDodge") && !at.mounted => Some(("right_axis_up".into(), 0)),
             "b" | "right_thumb" if matches!(action, "ToggleCrouch" | "Crouch") && !at.mounted => Some(("right_axis_down".into(), 0)),
             "left_thumb" if action == "ToggleSprint" && !at.click_sprint => Some(("left_axis_up".into(), 0)),

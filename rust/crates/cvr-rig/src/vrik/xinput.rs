@@ -1243,17 +1243,30 @@ pub unsafe extern "C" fn cvr_xinput_merge(user: u32, state: *mut XState, real_re
     );
     // DASH on the right stick fully up, edge-triggered with a re-arm.
     let dash_pulse;
+    let mut stick_jump = false;
     {
         let allow_dash = CyberpunkVR_DashStickUp != 0 && !in_water && !scanner_active && !device_screen && !device_cam && !g_isInVehicle && menu_mode == 0;
         if allow_dash {
             let now = tick();
-            if full_up {
+            // SWAP JUMP AND DASH (xr_swap_jump_dash, cvr-settings jump_dash.rs): A dashes on its press and the stick at
+            // the stop holds the game's A, the jump. Not with a popup up (the phone takes A) nor on a ladder (A lets go
+            // of it): A stays the game's there. A is taken back out of the pad the merge built above.
+            let swap = cvr_settings::jump_dash::swap() && !ui_popup_open && !on_ladder;
+            let (dash_down, dash_released) = if swap {
+                st.pad.buttons &= !0x1000;
+                stick_jump = full_up;
+                let a_down = vr.buttons & 0x1000 != 0;
+                (a_down, !a_down)
+            } else {
+                (full_up, legacy_ry < 0.50)
+            };
+            if dash_down {
                 if m.dash_armed_dir == 0 {
                     m.dash_armed_dir = 1;
                     let ms = if CyberpunkVR_DashPulseMs > 0 { CyberpunkVR_DashPulseMs } else { 100 };
                     m.dash_until = now + ms as u64;
                 }
-            } else if legacy_ry < 0.50 {
+            } else if dash_released {
                 m.dash_armed_dir = 0;
             }
             dash_pulse = now < m.dash_until;
@@ -1307,6 +1320,9 @@ pub unsafe extern "C" fn cvr_xinput_merge(user: u32, state: *mut XState, real_re
     }
     if dash_pulse {
         synth |= 0x2000;
+    }
+    if stick_jump {
+        synth |= 0x1000;
     }
     if scanner_hold {
         synth |= 0x0100;

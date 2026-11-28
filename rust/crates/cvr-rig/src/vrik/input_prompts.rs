@@ -112,6 +112,7 @@ fn current_place() -> Place {
             menu: (menu_mode || cvr_cpp_in_braindance() || map) && !cvr_cpp_lobby_world_shown(),
             mounted,
             click_sprint: controls.sprint_mode == 1,
+            swap_jump_dash: cvr_settings::jump_dash::swap(),
         }
     }
 }
