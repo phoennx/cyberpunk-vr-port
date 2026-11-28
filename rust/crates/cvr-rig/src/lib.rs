@@ -2,6 +2,7 @@
 //! src/Anim/CharacterRig.cpp and its neighbours.
 //!
 //!   math, pose, skeleton, gestures, ladder, printf, data, wire, wheel   pure pieces, tested here
+//!   two_hand_aim                             the direct two-handed aim's turn (xr_two_hand_direct), tested here
 //!   menu_swipe                               the VR menu's summon swipe (formerly include/Natives/MenuSwipe.hpp)
 //!   reflex                                   NVIDIA Reflex's options policy and timing ABI (the hook is vrik::reflex_hook)
 //!   vrik (feature `engine`)                  the solve itself, on the globals it shares with the C++ half; linked
@@ -16,6 +17,7 @@ pub mod pose;
 pub mod printf;
 pub mod reflex;
 pub mod skeleton;
+pub mod two_hand_aim;
 pub mod wheel;
 pub mod wire;
 #[cfg(feature = "engine")]

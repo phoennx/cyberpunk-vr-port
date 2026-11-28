@@ -2792,6 +2792,23 @@ ON  - the free hand's trigger does both: squeeze it at the magazine to
     );
 
     ui::separator();
+    ui::text_unformatted(c"Two-handed grip");
+    // Not a LiveControlsUiState field (cvr_settings::two_hand_direct): switched in place, the ini written by `changed`.
+    let mut direct_aim = cvr_settings::two_hand_direct::enabled();
+    if ui::checkbox(c"Aim between both hands", &mut direct_aim) {
+        cvr_settings::two_hand_direct::set_enabled(direct_aim);
+        changed = true;
+    }
+    ui::tooltip(
+        c"OFF - (default) the weapon hand aims; the support hand only nudges the barrel,
+      less on short guns, smoothed and limited to 60 degrees.
+ON  - rifles, shotguns and sniper rifles point along the line from the weapon
+      hand to the support hand, at once and all the way, as in other VR shooters:
+      hold both hands side by side to see the gun in profile.
+      The weapon hand keeps the roll. Pistols are not changed.",
+    );
+
+    ui::separator();
     ui::text_unformatted(c"Locomotion direction");
     let mut analog_movement = st.xrMovementSpeedMode == 1;
     if ui::checkbox(c"Analog movement", &mut analog_movement) {

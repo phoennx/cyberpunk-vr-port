@@ -12,6 +12,7 @@ pub mod hud_layout;
 pub mod json;
 pub mod launcher;
 pub mod launcher_dialog;
+pub mod two_hand_direct;
 pub mod launcher_presets;
 pub mod xml_merge;
 pub mod yaml;
