@@ -576,7 +576,7 @@ pub extern "C" fn cvr_draw_vr_hands_controls() {
         persist(&ui_state());
     }
     ui::tooltip(
-        c"Moves both drawn hands along their controllers, toward the wrist or away from it.
+        c"Slides both drawn hands along their own axis, back toward the wrist or forward.
 0 cm (default) = the hands where the calibration puts them.
 Negative = shorter arms: try -4 to -8 cm if your virtual hands slide over each other
 when your real fingertips just touch. Positive = longer arms.",

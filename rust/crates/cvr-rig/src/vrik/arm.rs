@@ -1121,6 +1121,41 @@ pub unsafe extern "C" fn VRIK_ApplyHandStop(side: i32, target: *mut f32, handRot
     debug[4..7].copy_from_slice(&out);
 }
 
+/// ARM LENGTH (xr_arm_length_cm, cvr_settings::arm_length): the controller's hand target moved along the drawn hand's
+/// own axis, from the wrist to the middle finger's knuckle (the reference pose's, carried by `hand_rot`, the hand's
+/// model turn), so a negative length slides the hand back along the forearm and the arm ends shorter. The hand's axis
+/// rather than the controller's: the pose block's grip axes are not the fist's on every runtime (a first try along the
+/// grip -Z moved the hands up and down, 2026-11-28), and along the fingers the menus' pointer, which leaves the real
+/// controller along its pointing axis, still runs through the drawn hand. `side` is VRIK_LadderFingerBone's: 0 left,
+/// 1 right. Called on the target as the controller builds it, before a weapon or a grip moves the hand.
+pub(super) unsafe fn shift_hand_along_fingers(side: i32, handIdx: i32, hand_rot: &Q, target: &mut V3) {
+    let metres = cvr_settings::arm_length::length_m();
+    if metres == 0.0 {
+        return;
+    }
+    let middle1 = VRIK_LadderFingerBone(side, 7);
+    for b in [handIdx, middle1] {
+        if b < 0 || b >= g_VRBoneCount || b >= MAXB || !s_referenceValid[b as usize] {
+            return;
+        }
+    }
+    let h = handIdx as usize;
+    let mut along = sub3(&s_referenceModelPos[middle1 as usize], &s_referenceModelPos[h]);
+    if norm3(&mut along) < 1e-4 {
+        return;
+    }
+    let local = quat_rotate_vec(&quat_conj(&s_referenceModelRot[h]), &along);
+    let mut q = *hand_rot;
+    if (q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]) < 1e-4 {
+        return;
+    }
+    quat_norm(&mut q);
+    let d = quat_rotate_vec(&q, &local);
+    for k in 0..3 {
+        target[k] += d[k] * metres;
+    }
+}
+
 /// The legacy model-space hand target: controller in the recenter/body frame less the calibrated shoulder, axis
 /// swapped and scaled, anchored at the shoulder.
 #[no_mangle]

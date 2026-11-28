@@ -1,10 +1,10 @@
-//! xr_arm_length_cm: how far each drawn hand is moved along its own controller, in centimetres. 0 (the default) keeps
+//! xr_arm_length_cm: how far each drawn hand is moved along its own axis, in centimetres. 0 (the default) keeps
 //! the hand where the calibration puts it; a negative value pulls both hands back toward the wrists, so the drawn arms
 //! end where the real hands do (two fingertips that touch in the room touch in the game, instead of the hands sliding
-//! over each other); a positive one pushes them forward. cvr-rig vrik/snapshot.rs applies it to the controller poses
-//! the body solve reads, along each grip's own forward axis. Kept here outside the mirrored LiveControls structs so
-//! their layouts, which the C++ half checks by size, stay as they are: the settings poll writes it as it reads
-//! vrport.ini (live_controls.rs), the overlay reads and writes it in place.
+//! over each other); a positive one pushes them forward. cvr-rig vrik/arm.rs shift_hand_along_fingers applies it to
+//! each controller's hand target, along the hand's wrist-to-knuckle axis. Kept here outside the mirrored LiveControls
+//! structs so their layouts, which the C++ half checks by size, stay as they are: the settings poll writes it as it
+//! reads vrport.ini (live_controls.rs), the overlay reads and writes it in place.
 use core::sync::atomic::AtomicI32;
 use core::sync::atomic::Ordering::Relaxed;
 
