@@ -2547,6 +2547,19 @@ Left stick walks: the buttons mirrored (X jumps, A reloads...), the sticks as th
 Left stick turns: the buttons and the sticks mirrored.",
         );
     }
+    // Not a LiveControlsUiState field (cvr_settings::jump_dash): switched in place, the ini written by `changed`.
+    let mut swap_jump_dash = cvr_settings::jump_dash::swap();
+    if ui::checkbox(c"Swap jump and dash", &mut swap_jump_dash) {
+        cvr_settings::jump_dash::set_swap(swap_jump_dash);
+        changed = true;
+    }
+    ui::tooltip(
+        c"OFF - (default) A jumps; the right stick pushed fully up dashes.
+ON  - the right stick pushed fully up jumps (hold it there for a held
+      jump, push it again in the air for a double jump); A dashes in
+      the direction of the left stick. On foot only: in a car, a menu,
+      the scanner or the water A and the stick do what they did.",
+    );
     ui::separator();
     // Finger tracking from OpenXR hand tracking (Runtimes/FingerGrip.hpp, Anim/HandGestures.hpp).
     if ui::collapsing_header(c"FINGER TRACKING", DEFAULT_OPEN) {

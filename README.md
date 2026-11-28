@@ -66,9 +66,9 @@ Keyboard:
 | <img src="docs/controls/icons/ls.svg" alt="Left stick" height="40"> | Move (fixed speed; *Analog movement* makes it follow the stick) |
 | <img src="docs/controls/icons/ls_up.svg" alt="Left stick fully forward" height="40"> to&nbsp;the&nbsp;stop, held 0.2&nbsp;s | **Sprint** |
 | <img src="docs/controls/icons/rs_horizontal.svg" alt="Right stick left / right" height="40"> | Turn (snap or smooth) |
-| <img src="docs/controls/icons/rs_up.svg" alt="Right stick fully up" height="40"> to&nbsp;the&nbsp;stop | **Dash** in the direction of the left stick |
+| <img src="docs/controls/icons/rs_up.svg" alt="Right stick fully up" height="40"> to&nbsp;the&nbsp;stop | **Dash** in the direction of the left stick (with *Swap jump and dash* on: **Jump**, held as long as the stick stays there) |
 | <img src="docs/controls/icons/rs_down.svg" alt="Right stick fully down" height="40"> to&nbsp;the&nbsp;stop | **Crouch** (or just squat in the room) |
-| <img src="docs/controls/icons/a.svg" alt="A" height="40"> | Jump |
+| <img src="docs/controls/icons/a.svg" alt="A" height="40"> | Jump (with *Swap jump and dash* on: **Dash**) |
 | <img src="docs/controls/icons/x.svg" alt="X" height="40"> | Interact · reload |
 | <img src="docs/controls/icons/rt.svg" alt="Right trigger" height="40"> / <img src="docs/controls/icons/lt.svg" alt="Left trigger" height="40"> | Fire / aim (the left trigger also blocks with a melee weapon) |
 | <img src="docs/controls/icons/holster.svg" alt="Hand at a holster" height="40"> + <img src="docs/controls/icons/rg.svg" alt="Grip" height="40"> | **Draw / holster** a weapon at its place on the body (with *Hold grip to keep the weapon* on: keep squeezing to hold it, open the hand to put it away) |
