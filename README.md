@@ -76,7 +76,7 @@ Keyboard:
 | <img src="docs/controls/icons/y.svg" alt="Y" height="40"> <img src="docs/controls/icons/hold.svg" alt="held" height="40"> | **VR weapon wheel**: point at a weapon, cyberware, a grenade or a consumable and let go |
 | <img src="docs/controls/icons/b.svg" alt="B" height="40"> weapon in hand | **Drop the magazine** (squeeze the free grip at the magazine to catch it) |
 | <img src="docs/controls/icons/b.svg" alt="B" height="40"> empty hands | Draw / put away the **arm cyberware** |
-| <img src="docs/controls/icons/lg.svg" alt="Free hand's grip" height="40"> at the magazine | **Grab the magazine** — pull it out, carry it, push it home |
+| <img src="docs/controls/icons/lg.svg" alt="Free hand's grip" height="40"> at the magazine | **Grab the magazine** — pull it out, carry it, push it home (with *Magazine and slide with the trigger* on: the free hand's trigger takes the magazine and racks the slide or the bolt instead of the grip) |
 | <img src="docs/controls/icons/rs_press.svg" alt="Right stick click (R3)" height="40"> | **Slide release** (or rack the slide with the other hand) |
 | <img src="docs/controls/icons/rg.svg" alt="Right grip" height="40"> + <img src="docs/controls/icons/rs_press.svg" alt="Right stick click (R3)" height="40"> <img src="docs/controls/icons/hold.svg" alt="held" height="40"> 0.5&nbsp;s | **Combat gadget** (grenade, projectile launcher): aimed while held, used on release |
 | <img src="docs/controls/icons/ls_press.svg" alt="Left stick click (L3)" height="40"> + <img src="docs/controls/icons/lg.svg" alt="Left grip" height="40"> <img src="docs/controls/icons/hold.svg" alt="held" height="40"> 0.5&nbsp;s | **Cyberware ability** (Sandevistan, Berserk, overclock) |

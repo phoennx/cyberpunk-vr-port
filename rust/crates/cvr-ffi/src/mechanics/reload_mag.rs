@@ -869,7 +869,11 @@ fn mag_frame(s: &mut State, c: &Ctx, mc: &J, w: V3) {
     let snd = c.snd;
     let hm = hand_model(free);
     s.frame.mag.dist = hm.map_or(-1.0, |h| len3(sub(h, w)));
-    let mut grip = hm.is_some() && grip_of(free);
+    // `grip` is the control the magazine is taken and held by: the grip, or the trigger under xr_reload_trigger_grab.
+    // With the trigger, the two-hand hold keeps the aim trigger for aiming: a support hand at the magazine well takes
+    // nothing while it holds the gun (a magazine already in that hand is held on below, by mag_squeeze alone).
+    let two_hand = trigger_grab() && native::<bool>("GetVRTwoHandActive", &[]) == Some(true);
+    let mut grip = hm.is_some() && mag_squeeze(free) && !two_hand;
     s.frame.mag.dbg2 = format!(
         " g={} lock={} free={free} H={} hand={}",
         if grip { "Y" } else { "n" },
@@ -939,6 +943,8 @@ fn mag_frame(s: &mut State, c: &Ctx, mc: &J, w: V3) {
             s.frame.mag.dbg2.push_str(&format!(" snapD={snap_d:.3} gap=({:+.3},{:+.3},{:+.3}) palm={:.2}", g7[0], g7[1], g7[2], s.frame.mag.palm_dot.unwrap_or(-9.0)));
         }
     }
+    // the hand at the seated magazine's take point, before a handgun's take is held back for its B edge below
+    let at_take = snap_d >= 0.0 && snap_d <= snap_r;
     if s.frame.mag.state == "in" && !mc.b("handPull") && !mc.g("eject").present() {
         // a B edge hands a seated pistol magazine to an available grip (main's mag_release.lua, 4a50f93cb)
         let busy = s.frame.slide.grabbed || s.frame.slide.releasing || s.frame.rot_t >= 0.0 || c.cfg.g("hatch").present();
@@ -955,7 +961,13 @@ fn mag_frame(s: &mut State, c: &Ctx, mc: &J, w: V3) {
     } else {
         s.frame.mag.lt_near = false;
     }
-    let ltn = s.frame.mag.lt_near || s.frame.slide.lt_near;
+    // xr_reload_trigger_grab with the aim hand free: its trigger takes and holds the magazine, so the game does not see
+    // it (no aiming) while that hand is at the seated magazine, holds one, or the gun waits for one (its magazine out:
+    // the game's count is zero then and nothing would fire). The block lapses on its own once it is not renewed
+    // (SetVRLeftTriggerBlock, 300 ms), and the reload still reads the trigger (trig_of).
+    let st = s.frame.mag.state;
+    let trigger_mag = trigger_grab() && free == aim_hand() && !two_hand && ((st == "in" && at_take) || st == "gone" || st == "hand");
+    let ltn = s.frame.mag.lt_near || s.frame.slide.lt_near || trigger_mag;
     lt_block(s, ltn);
     let mut snap_w = if snap_d >= 0.0 && snap_d <= snap_r { 1.0 - snap_d / snap_r } else { 0.0 };
     s.frame.mag.snap_d = Some(snap_d);
@@ -1182,7 +1194,7 @@ fn mag_frame(s: &mut State, c: &Ctx, mc: &J, w: V3) {
             if (mc.g("rollAlt").present() || mc.g("rollSym").present() || mc.g("rollWays").present()) && s.frame.mag.ins_w.unwrap_or(0.0) <= 0.0 {
                 s.frame.mag.roll = pick_roll(s, c, mc, w, hh);
             }
-            grip = grip_of(hh);
+            grip = mag_squeeze(hh);
             x.hm = hand_model(free);
             let ht = hand_target(s, c, mc, hh);
             if let Some((t, q, l, k)) = ht {

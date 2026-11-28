@@ -1048,6 +1048,29 @@ pub(super) fn grip_of(h: usize) -> bool {
 pub(super) fn trig_of(h: usize) -> bool {
     super::belt::shared(if h == 0 { 154 } else { 160 }) > 0.5
 }
+/// xr_reload_trigger_grab (cvr_settings::reload_grab): magazines and slides / bolts taken with the free hand's trigger
+/// instead of its grip, so a grip squeezed near the gun to rack it no longer starts the two-hand hold.
+pub(super) fn trigger_grab() -> bool {
+    cvr_settings::reload_grab::trigger_grab()
+}
+/// The control that takes and holds a magazine: the grip, or the trigger under xr_reload_trigger_grab (not while the
+/// weapon wheel owns that hand, as grip_of).
+pub(super) fn mag_squeeze(h: usize) -> bool {
+    if trigger_grab() {
+        !wheel_owns(h) && trig_of(h)
+    } else {
+        grip_of(h)
+    }
+}
+/// The control a slide or a bolt is racked with: the weapon config's `grabWith`, or the trigger for every gun under
+/// xr_reload_trigger_grab.
+pub(super) fn slide_grab_with(sc: &'static J) -> Option<&'static str> {
+    if trigger_grab() {
+        Some("trigger")
+    } else {
+        sc.s("grabWith")
+    }
+}
 /// M.squeeze: the hand's grip (or trigger) as the config asks.
 pub(super) fn squeeze(how: Option<&str>, h: usize) -> bool {
     if how == Some("trigger") {

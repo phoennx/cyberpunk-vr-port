@@ -20,6 +20,7 @@ pub mod live_controls;
 pub mod live_controls_block;
 pub mod live_controls_ui_state;
 pub mod haptic_route;
+pub mod reload_grab;
 pub mod weapon_grip;
 pub mod wheel_range;
 

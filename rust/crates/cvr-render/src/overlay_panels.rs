@@ -2725,6 +2725,20 @@ ON  - the weapon stays in the drawing hand only while its grip is held:
     ui::text_unformatted(c"Physical reload");
     changed |= checkbox_int(c"Reload highlight", &mut st.xrReloadGlow);
     ui::tooltip(c"On: the gun shows the free hand what it needs - an empty magazine pulses,\nthe place of a removed one stays lit, the bolt or the slide to rack glows.\nOff: no highlight; the reload itself works the same.");
+    // Not a LiveControlsUiState field (cvr_settings::reload_grab): switched in place, the ini written by `changed`.
+    let mut trigger_grab = cvr_settings::reload_grab::trigger_grab();
+    if ui::checkbox(c"Magazine and slide with the trigger", &mut trigger_grab) {
+        cvr_settings::reload_grab::set_trigger_grab(trigger_grab);
+        changed = true;
+    }
+    ui::tooltip(
+        c"OFF - (default) the free hand's grip takes a magazine and racks the
+      slide or the bolt (a few guns rack theirs with the trigger).
+ON  - the free hand's trigger does both: squeeze it at the magazine to
+      take it and hold it until the magazine is seated, squeeze it on the
+      slide or the bolt and pull. The grip near the gun is left to the
+      two-hand hold. Near the gun the aim trigger does not aim.",
+    );
 
     ui::separator();
     ui::text_unformatted(c"Locomotion direction");
