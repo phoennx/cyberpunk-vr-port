@@ -1077,6 +1077,7 @@ pub unsafe extern "C" fn cvr_persist_live_controls_ui_state(state: *const LiveCo
         b(st.xrImmersiveHolsters != 0),
     );
     o.i(c"xr_body_hands_only=%d\n", b(st.xrBodyHandsOnly != 0));
+    o.i(c"xr_slide_grab_zone=%d\n", cvr_settings::slide_grab::zone_percent());
     o.i(c"xr_reload_glow=%d\n", b(st.xrReloadGlow != 0));
     o.i(c"xr_reload_trigger_grab=%d\n", cvr_settings::reload_grab::trigger_grab() as i32);
     o.f(c"xr_veh_head_offset_x=%.4f\n", st.xrVehHeadOffsetX);

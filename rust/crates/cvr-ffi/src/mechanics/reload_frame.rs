@@ -885,7 +885,7 @@ fn reach_publish(s: &State, c: &Ctx, near: Option<super::reload_reach::Near>, no
         hand_rot: hq,
         axis: c.a,
         travel: sc.f("travel", 1.0),
-        radius: sc.f("previewRadius", 0.05),
+        radius: slide_radius(sc),
         angle_max: sc.f("styleAngleMax", 60.0),
         grab_with: slide_grab_with(sc).unwrap_or("grip"),
         grabbed: s.frame.slide.grabbed,
@@ -1346,7 +1346,7 @@ fn slide_free(s: &mut State, c: &Ctx) {
     // overhand and a behind grip) chooses between the grip styles; when the wrist is turned off every recorded style it
     // refused the slide outright -- the slide lit, the hand on it, and nothing but R3 racked it. The nearest grip
     // within the preview radius is taken then (its style's pose), however the wrist is turned.
-    if best.is_none() && any_d <= sc.f("previewRadius", 0.05) {
+    if best.is_none() && any_d <= slide_radius(sc) {
         (best, best_style, best_d) = (any, any_style, any_d);
     }
     let have_best = best_d < 1e9;
@@ -1379,7 +1379,7 @@ fn slide_free(s: &mut State, c: &Ctx) {
         fade_out(s);
         s.frame.mag.slide_has_pose = false;
     }
-    let prev_r = sc.f("previewRadius", 0.05);
+    let prev_r = slide_radius(sc);
     s.frame.slide.lt_near = grab_with == Some("trigger") && free == aim_hand() && (s.frame.slide.grabbed || (best.is_some() && best_d <= prev_r));
     // under xr_reload_trigger_grab the two-hand hold, which takes no slide (above), keeps the aim trigger for aiming
     if trigger_grab() && two_hand_owns_support && !s.frame.slide.grabbed {
