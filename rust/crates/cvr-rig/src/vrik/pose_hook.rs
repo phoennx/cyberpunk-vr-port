@@ -1275,6 +1275,7 @@ unsafe fn fresh_solve(bone_buf: *mut u8, track_buf: usize, track_count: u32, pos
                     let mut hm: Q = [0.0; 4];
                     VRIK_BuildViewHandTarget(vp_m.as_ptr(), rv_m.as_ptr(), vr_pos.as_ptr(), vr_quat.as_ptr(), g_VRScaleR,
                         off_r.as_ptr(), target.as_mut_ptr(), hm.as_mut_ptr());
+                    super::arm::shift_hand_along_fingers(1, g_VRRightBoneIdx, &qmul_n(&hm, &wrist_r), &mut target);
                     {
                         let lp = [sp(1), sp(2), sp(3)];
                         let lmp = [lp[0] * g_VRScaleL, -lp[2] * g_VRScaleL, lp[1] * g_VRScaleL];
@@ -1482,6 +1483,7 @@ unsafe fn fresh_solve(bone_buf: *mut u8, track_buf: usize, track_count: u32, pos
                     let mut hm: Q = [0.0; 4];
                     VRIK_BuildViewHandTarget(vp_m.as_ptr(), rv_m.as_ptr(), vr_pos.as_ptr(), vr_quat.as_ptr(), g_VRScaleL,
                         off_l.as_ptr(), target.as_mut_ptr(), hm.as_mut_ptr());
+                    super::arm::shift_hand_along_fingers(0, g_VRLeftBoneIdx, &qmul_n(&hm, &wrist_l), &mut target);
                     // LEFT-HANDED THIS IS THE WEAPON HAND.
                     let weapon_hand_l = cvr_anim_weapon_in_left_hand();
                     if weapon_hand_l {
