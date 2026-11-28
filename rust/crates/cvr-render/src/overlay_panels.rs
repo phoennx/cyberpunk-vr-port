@@ -2709,6 +2709,24 @@ OFF - no weapons on the body, fixed slot per zone:
 
     ui::separator();
     ui::text_unformatted(c"Physical reload");
+    // Not a LiveControlsUiState field (cvr_settings::slide_grab): switched in place, the ini written by `changed`.
+    let mut slide_zone = cvr_settings::slide_grab::zone_percent();
+    if ui::slider_int_fmt(
+        c"Slide grab zone",
+        &mut slide_zone,
+        cvr_settings::slide_grab::MIN_PERCENT,
+        cvr_settings::slide_grab::MAX_PERCENT,
+        c"%d%%",
+    ) {
+        cvr_settings::slide_grab::set_zone_percent(slide_zone);
+        changed = true;
+    }
+    ui::tooltip(
+        c"How far from the slide or the bolt the free hand may be to take it, for every gun.
+100%% (default) = each gun's own zone (5 cm on most, up to 8 cm).
+200%% = twice as far (10 cm on most guns), 300%% = three times.
+A magazine nearer to the hand than the slide is still taken first.",
+    );
     changed |= checkbox_int(c"Reload highlight", &mut st.xrReloadGlow);
     ui::tooltip(c"On: the gun shows the free hand what it needs - an empty magazine pulses,\nthe place of a removed one stays lit, the bolt or the slide to rack glows.\nOff: no highlight; the reload itself works the same.");
 

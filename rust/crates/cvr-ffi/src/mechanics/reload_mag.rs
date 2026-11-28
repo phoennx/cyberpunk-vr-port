@@ -1023,7 +1023,7 @@ fn mag_frame(s: &mut State, c: &Ctx, mc: &J, w: V3) {
         }
         catch_w = pull_w(gone_d, if belt_d.is_some() { belt_mag_radius() } else { mc.f("seatSnapRadius", 0.12) }, gain);
         let sl_d2 = s.frame.slide.dist;
-        let pr = c.sc.f("previewRadius", 0.05);
+        let pr = slide_radius(c.sc);
         let busy = s.frame.slide.grabbed
             || s.frame.slide.releasing
             || (s.frame.mag.slide_has_pose && sl_d2 >= 0.0 && ((at_body && sl_d2 <= pr) || (!at_body && gone_d >= 0.0 && sl_d2 < gone_d)));

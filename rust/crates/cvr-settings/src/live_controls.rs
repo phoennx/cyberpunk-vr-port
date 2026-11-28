@@ -1180,6 +1180,11 @@ pub unsafe fn parse_line(line: *const c_char, v: &mut LiveControlsValues, s: *mu
                 v.xrBodyHandsOnly = intValue;
                 break 'line;
             }
+            // Not a field of LiveControlsValues (its size is checked by the C++ half): written straight to its value.
+            if (scan(line, c"xr_slide_grab_zone = %d", &[ptr(&mut intValue)]) == 1i32) {
+                crate::slide_grab::set_zone_percent(intValue);
+                break 'line;
+            }
             if ((scan(line, c"xr_reload_glow=%d", &[ptr(&mut intValue)]) == 1i32) || (scan(line, c"xr_reload_glow = %d", &[ptr(&mut intValue)]) == 1i32)) {
                 v.xrReloadGlow = intValue;
                 break 'line;

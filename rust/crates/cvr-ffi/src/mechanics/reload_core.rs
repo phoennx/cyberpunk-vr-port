@@ -1048,6 +1048,11 @@ pub(super) fn grip_of(h: usize) -> bool {
 pub(super) fn trig_of(h: usize) -> bool {
     super::belt::shared(if h == 0 { 154 } else { 160 }) > 0.5
 }
+/// The radius within which the free hand takes the slide or the bolt: the weapon's `previewRadius` (5 cm when unset)
+/// widened by xr_slide_grab_zone (cvr_settings::slide_grab, 100 to 300 percent, 100 by default).
+pub(super) fn slide_radius(sc: &J) -> f64 {
+    sc.f("previewRadius", 0.05) * cvr_settings::slide_grab::zone_scale()
+}
 /// M.squeeze: the hand's grip (or trigger) as the config asks.
 pub(super) fn squeeze(how: Option<&str>, h: usize) -> bool {
     if how == Some("trigger") {

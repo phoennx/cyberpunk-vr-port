@@ -20,6 +20,7 @@ pub mod live_controls;
 pub mod live_controls_block;
 pub mod live_controls_ui_state;
 pub mod haptic_route;
+pub mod slide_grab;
 pub mod wheel_range;
 
 use core::ffi::{c_char, c_void};
