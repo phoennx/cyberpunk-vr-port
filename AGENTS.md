@@ -98,6 +98,11 @@ toolchains or start long builds without asking.
 - One feature or fix per pull request, with no unrelated reformatting, CI files or local tooling in it. Describe
   what a player sees, which settings were added (and their defaults), and how it was tested (unit tests, harness,
   live).
+- **Fork integration branch:** on this fork, `all-features` gathers every feature at once so a new addition never
+  replaces the previous one in the build being played. Each feature is still written on its own `feature/<name>`
+  branch from `main`, then merged into `all-features` (never reset or force-pushed); build and deploy from
+  `all-features`. Upstream PRs never come from `all-features`: they cherry-pick the feature's commits onto a clean
+  branch from `upstream/main`.
 - Do not commit build outputs (`build/`, `dist/`, `rust/target/`), game files, saves, captures or logs that contain
   personal paths.
 
