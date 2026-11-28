@@ -24,6 +24,7 @@ pub mod jump_dash;
 pub mod reload_grab;
 pub mod slide_grab;
 pub mod weapon_grip;
+pub mod arm_length;
 pub mod wheel_range;
 
 use core::ffi::{c_char, c_void};

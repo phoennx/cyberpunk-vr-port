@@ -130,8 +130,9 @@ Each hand is independent: hold the wheel with one and keep a gun in the other.
 
 ### 🧍 Body and hands
 
-- **Full-body avatar** — your body under your head, arm-length calibration, leg IK and real squats; optional
-  full-body tracking with three Vive Trackers ([setup](src/Fbt/Game/README.md)) and finger tracking.
+- **Full-body avatar** — your body under your head, arm-length calibration (and an *Arm length* slider to pull
+  the hands back along the controllers), leg IK and real squats; optional full-body tracking with three Vive
+  Trackers ([setup](src/Fbt/Game/README.md)) and finger tracking.
 - **Physics hands** — they stop at walls and tables, push loose things away and lay their fingers on what they touch.
 - **Pick up anything loose** — with its real weight: one hand lifts a little, two hands a lot; throw it with a swing.
 - **Take hold of people** — by an arm, a leg or the head; drag and carry bodies with two hands.

@@ -563,6 +563,24 @@ pub extern "C" fn cvr_draw_vr_hands_controls() {
     cal_changed |= ui::slider_float(c"Elbow swing L", &mut h.swing_l, -3.0, 3.0, c"%.2f");
     cal_changed |= ui::slider_float(c"Elbow pole R", &mut h.pole_r, -180.0, 180.0, c"%.1f deg");
     cal_changed |= ui::slider_float(c"Elbow pole L", &mut h.pole_l, -180.0, 180.0, c"%.1f deg");
+    // Not a LiveControlsUiState field (cvr_settings::arm_length): switched in place, then saved with the panel's ini.
+    let mut arm_cm = cvr_settings::arm_length::length_cm();
+    if ui::slider_int_fmt(
+        c"Arm length",
+        &mut arm_cm,
+        cvr_settings::arm_length::MIN_CM,
+        cvr_settings::arm_length::MAX_CM,
+        c"%+d cm",
+    ) {
+        cvr_settings::arm_length::set_length_cm(arm_cm);
+        persist(&ui_state());
+    }
+    ui::tooltip(
+        c"Moves both drawn hands along their controllers, toward the wrist or away from it.
+0 cm (default) = the hands where the calibration puts them.
+Negative = shorter arms: try -4 to -8 cm if your virtual hands slide over each other
+when your real fingertips just touch. Positive = longer arms.",
+    );
 
     ui::separator();
     ui::text_unformatted(c"Wrist rotation offset (palm/finger alignment, deg)");

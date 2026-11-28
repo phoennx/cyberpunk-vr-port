@@ -7,7 +7,7 @@ use super::*;
 use crate::math::{dot3, quat_conj, quat_rotate_vec};
 use core::ffi::{c_char, c_void};
 use core::sync::atomic::{fence, Ordering};
-use cvr_body::cmath::{atan2, cos, sin};
+use cvr_body::cmath::{atan2, cos, sin, sqrt};
 
 /// The latched whole frame of the shared block (the hook's writes, slots 20..22 and 85..88, stay on the raw block).
 pub static mut g_handsStable: [f32; 128] = [0.0; 128];
@@ -91,6 +91,7 @@ pub unsafe extern "C" fn RefreshHandsSnapshot() {
         let s1 = core::ptr::read_volatile(seq_slot);
         if s0 == s1 {
             if !g_handsStableValid || s1 != g_handsStableSeq {
+                shift_hands_along_grip(&mut tmp, cvr_settings::arm_length::length_m());
                 g_handsStable[..127].copy_from_slice(&tmp);
                 g_handsStableSeq = s1;
                 g_handsStableValid = true;
@@ -99,6 +100,36 @@ pub unsafe extern "C" fn RefreshHandsSnapshot() {
         }
     }
     // Contended out: keep the last good snapshot (never expose a torn frame).
+}
+
+/// ARM LENGTH (xr_arm_length_cm, cvr_settings::arm_length): each hand moved `metres` along its own grip's forward
+/// axis (OpenXR grip -Z, out of the front of the fist), so a negative value draws the hand back toward the wrist and
+/// the arm ends shorter. The block's poses (cvr-xr publish.rs cvr_xr_write_hand_packet: left valid [0], position
+/// [1..3], orientation [4..7]; right [8], [9..11], [12..15]) are the grips in one frame, OpenXR axes, so the grip's
+/// own turn carries the local shift into that frame. Applied on the latched copy only: every reader of the solve's
+/// SharedPose sees the same shorter arm, while the raw block (menus, gestures read there) keeps the real controllers.
+fn shift_hands_along_grip(block: &mut [f32; 127], metres: f32) {
+    if metres == 0.0 {
+        return;
+    }
+    for (valid, pos, ori) in [(0usize, 1usize, 4usize), (8, 9, 12)] {
+        if block[valid] <= 0.0 {
+            continue;
+        }
+        let mut q: Q = [block[ori], block[ori + 1], block[ori + 2], block[ori + 3]];
+        let n = q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3];
+        if !(n > 1e-4) {
+            continue; // no usable turn this frame: leave the hand where it is rather than guess a direction
+        }
+        let inv = 1.0 / sqrt(n);
+        for c in &mut q {
+            *c *= inv;
+        }
+        let d = quat_rotate_vec(&q, &[0.0, 0.0, -metres]);
+        for k in 0..3 {
+            block[pos + k] += d[k];
+        }
+    }
 }
 
 /// An unfinished first publication is no more readable than any later one.
