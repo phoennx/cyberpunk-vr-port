@@ -10,7 +10,7 @@ description of features and controls; read it before changing behaviour players 
 | Path | What it holds |
 |---|---|
 | `rust/` | The Cargo workspace (`rust/Cargo.toml`, toolchain pinned to 1.93.0 in `rust-toolchain.toml`). Most new code goes here. |
-| `rust/crates/cvr-*` | The port's crates: `cvr-loader` (the `bin\x64\powrprof.dll` loader), `cvr-engine` / `red4ext-abi` (the REDengine boundary), `cvr-rig` (VRIK), `cvr-body`, `cvr-camera`, `cvr-input`, `cvr-xr` (OpenXR), `cvr-render`, `cvr-gpu` (D3D12), `cvr-settings` (`vrport.ini`), `cvr-physhands`, `cvr-host`, `cvr-ffi` (the `cvr_rust.lib` staticlib the C++ half links), `cvr-tool`. Each crate's `lib.rs` header says what it owns. |
+| `rust/crates/cvr-*` | The port's crates: `cvr-loader` (the `bin\x64\XINPUT9_1_0.dll` loader), `cvr-engine` / `red4ext-abi` (the REDengine boundary), `cvr-rig` (VRIK), `cvr-body`, `cvr-camera`, `cvr-input`, `cvr-xr` (OpenXR), `cvr-render`, `cvr-gpu` (D3D12), `cvr-settings` (`vrport.ini`), `cvr-physhands`, `cvr-host`, `cvr-ffi` (the `cvr_rust.lib` staticlib the C++ half links), `cvr-tool`. Each crate's `lib.rs` header says what it owns. |
 | `rust/crates/xtask` | Build, packaging and release (`cargo xtask ...`). |
 | `rust/shaders` | The port's own shaders, written in Rust (rust-gpu), on a separate nightly pinned in `rust/shaders/rust-toolchain.toml`. The compiled DXIL is committed in `rust/crates/cvr-gpu/shaders`. |
 | `rust/exported-data.txt`, `rust/exported-functions.txt` | Symbols the DLL exports by name for the tools (`CyberpunkVR_*`). Add a line when Rust defines a new `#[no_mangle]` export. |
@@ -54,10 +54,43 @@ toolchains or start long builds without asking.
 ## Deploying to a game install
 
 - The installed layout is `<game>\cyberpunkvrport\` (DLL, settings in `config\vrport.ini`, log in
-  `log\cyberpunkvrport.log`), started by `<game>\bin\x64\powrprof.dll`.
+  `log\cyberpunkvrport.log`), started by `<game>\bin\x64\XINPUT9_1_0.dll` since 0.2.6 (`powrprof.dll` up to 0.2.5.9;
+  the deploy script moves the old loader aside once).
 - `scripts/deploy_plugin.ps1 -GameRoot <game>` replaces only the DLL and the loader, keeps the previous DLL and the
   last log, and refuses to run while `Cyberpunk2077.exe` is open. Close the game first. Never deploy to a
   game install you were not pointed at.
+
+## Hand smoothing (where hand or aim lag comes from)
+
+When a player reports that the hands or a held weapon "trail" or feel smoothed, check these layers in order. They
+were traced in the code on 2026-11-29 (game 2.5, mod 0.2.6).
+
+1. **The hand filter** (`rust/crates/cvr-xr/src/publish.rs`, `Filters::smooth`): the only lag on both controllers
+   in normal play. It runs on the poses published to the VRIK solve, in UEVR's form: each frame the position moves
+   `rate * dt * max(1, |error|)` of the way to the controller and the rotation `rate * dt * |dot|` (an exponential
+   time response on the native frame path). The time constant is about `1 / rate` seconds. It runs in world space
+   unless `CyberpunkVR_HandFilterInWorld` is 0, and skips a hand on the steering wheel.
+   - The rate depends on the equipped weapon class (`CyberpunkVR_WeaponClass`). Defaults are in
+     `rust/crates/cvr-render/src/used_moved_exports*.rs`: `xr_hand_lerp_speed` 25 (no weapon, and the fallback),
+     `xr_hand_lerp_pistol` 25, `xr_hand_lerp_rifle` 25 (~40 ms), `xr_hand_lerp_shotgun` 20 (~50 ms),
+     `xr_hand_lerp_sniper` **10 (~100 ms, clearly visible)**, `xr_hand_lerp_melee` 35. A class rate of 0 falls back to
+     `xr_hand_lerp_speed`; `xr_hand_lerp_speed` 0 turns the filter off. Values are clamped to 0..100.
+   - Under frame generation the rate is multiplied by `xr_hand_lerp_framegen_scale` (1.10; 0 bypasses the filter).
+   - These keys are only in `vrport.ini` (parsed in `cvr-settings` `live_controls.rs` and the C++
+     `src/Core/LiveControlsParse.cpp`); there is no VR menu or F10 slider for them yet.
+2. **The two-handed steer** (`rust/crates/cvr-rig/src/vrik/two_hand.rs`, `update_support`). The classic steer
+   (`xr_two_hand_aim` 1/2) has its own low-pass, `CyberpunkVR_TwoHandAimTau`, scaled by the leverage; upstream 0.2.6
+   set it to **0 (off)**, because the controllers already come through the hand filter. The fork's direct mode
+   (`xr_two_hand_direct`, rifles/shotguns/precision rifles) has no low-pass at all. Both share the `AIM_X` spring
+   (`CyberpunkVR_TwoHandEngageMs` / `CyberpunkVR_TwoHandAimReleaseMs`), which only eases the steer in at the grab and out at the release.
+   Any lag felt *during* a two-handed hold therefore comes from layer 1 on both hands, which the steer direction
+   inherits.
+3. **Physical hands** (`xr_hand_physics`, `rust/crates/cvr-rig/src/vrik/physhands/adjust.rs`): with a weapon
+   equipped, the drawn hand follows tracking frame for frame while it touches nothing; only contact with the world
+   (a barrel on a wall) bends it, eased over about 30-40 ms. Not a source of lag in free air.
+
+Do not add another low-pass on top of these to fix jitter, and do not lower a rate to hide a tracking glitch: name the
+layer first.
 
 ## Code conventions
 
