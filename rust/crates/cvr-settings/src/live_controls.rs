@@ -527,6 +527,11 @@ pub unsafe fn parse_line(line: *const c_char, v: &mut LiveControlsValues, s: *mu
                 v.xrLerpFramegen = (if (((value - 1.5f32)).abs() < 0.0001f32) { 1.10f32 } else { value });
                 break 'line;
             }
+            // Not a field of LiveControlsValues (its size is checked by the C++ half): written straight to its value.
+            if (scan(line, c"xr_hand_smoothing = %f", &[ptr(&mut value)]) == 1i32) {
+                crate::hand_smoothing::set_percent(value);
+                break 'line;
+            }
             {
                 let mut sx: f32 = 0.0f32;
                 let mut sy: f32 = 0.0f32;

@@ -8,6 +8,7 @@ pub mod fbt_font;
 pub mod fbt_calibration_file;
 pub mod first_launch;
 pub mod game_settings;
+pub mod hand_smoothing;
 pub mod hud_layout;
 pub mod json;
 pub mod launcher;

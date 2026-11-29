@@ -2834,6 +2834,20 @@ ON  - rifles, shotguns and sniper rifles point along the line from the weapon
       The weapon hand keeps the roll. Pistols are not changed.",
     );
 
+    // Not a LiveControlsUiState field (cvr_settings::hand_smoothing): set in place, the ini written by `changed`.
+    let mut smoothing = cvr_settings::hand_smoothing::percent();
+    if ui::slider_float(c"Hand smoothing", &mut smoothing, 0.0, cvr_settings::hand_smoothing::MAX_PERCENT, c"%.0f %%") {
+        cvr_settings::hand_smoothing::set_percent(smoothing);
+        changed = true;
+    }
+    ui::tooltip(
+        c"How much the hands and the weapon trail the controllers, for every weapon at once.
+100 % - (default) the port's own smoothing: about 40 ms on rifles and pistols,
+        50 ms on shotguns, 100 ms on sniper rifles.
+Lower - the weapon follows the controller more tightly; 0 % turns the smoothing off
+        (the hands show every small tremor). Higher - smoother and slower.",
+    );
+
     ui::separator();
     ui::text_unformatted(c"Locomotion direction");
     let mut analog_movement = st.xrMovementSpeedMode == 1;
