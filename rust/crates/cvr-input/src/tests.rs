@@ -597,3 +597,123 @@ fn the_left_click_held_in_a_car_is_the_games() {
     assert_eq!(step(true, false, false, 6_000), (false, false));
     assert_eq!(step(false, false, false, 6_100), (true, false));
 }
+
+/// The sprint gesture through a jump (cvr_input::sprint), polled every 10 ms.
+mod sprint_jump {
+    use super::super::sprint::*;
+    use super::std::vec::Vec;
+
+    const T: SprintTiming = SprintTiming { pulse_ms: 240.0, gap_ms: 60.0, give_up_ms: 1500.0 };
+    const DT: f64 = 10.0;
+    const STAND: i32 = 1;
+    const FALL: i32 = 14;
+    const JUMP: i32 = 18;
+    const LAND: i32 = 23;
+
+    #[derive(Clone, Copy)]
+    struct In {
+        full: bool,
+        clicked: bool,
+        click_mode: bool,
+        crouch: bool,
+        detailed: i32,
+        sprinting: bool,
+    }
+    const RUN: In = In { full: true, clicked: false, click_mode: true, crouch: false, detailed: STAND, sprinting: true };
+
+    /// One poll: (the player's want, L3 for the game).
+    fn poll(g: &mut SprintGesture, i: In) -> (bool, bool) {
+        let want = g.want(&SprintFrame {
+            dt_ms: DT,
+            full_forward: i.full,
+            pushed: i.full,
+            clicked: i.clicked,
+            click_mode: i.click_mode,
+            vehicle: false,
+            crouch_blocks: i.crouch,
+            detailed: i.detailed,
+            hold_ms: 200.0,
+        });
+        (want, g.drive(want, Some(i.sprinting), i.detailed, DT, &T))
+    }
+    fn polls(g: &mut SprintGesture, i: In, ms: f64) -> Vec<(bool, bool)> {
+        (0..(ms / DT) as usize).map(|_| poll(g, i)).collect()
+    }
+    /// A click-mode sprint under way.
+    fn sprinting_by_click() -> SprintGesture {
+        let mut g = SprintGesture::new();
+        assert_eq!(poll(&mut g, In { clicked: true, sprinting: false, ..RUN }), (true, true));
+        polls(&mut g, RUN, 300.0);
+        g
+    }
+
+    #[test]
+    fn click_latch_survives_a_slipping_thumb_and_a_dip_in_the_air() {
+        let mut g = sprinting_by_click();
+        // take-off: the game leaves the sprint
+        let air = In { detailed: JUMP, sprinting: false, ..RUN };
+        assert!(polls(&mut g, air, 100.0).iter().all(|&o| o == (true, true)));
+        // the thumb off the stop for 400 ms, and a reflex dip of the head
+        let slipped = In { full: false, ..air };
+        assert!(polls(&mut g, slipped, 400.0).iter().all(|&o| o == (true, true)), "the latch fell in the air");
+        assert!(polls(&mut g, In { crouch: true, ..slipped }, 50.0).iter().all(|&o| o.0), "the dip cancelled it");
+        polls(&mut g, In { detailed: FALL, ..slipped }, 300.0);
+        // touch-down, thumb back on the stop: one release, then the press the game needs
+        let land = In { detailed: LAND, sprinting: false, ..RUN };
+        assert_eq!(poll(&mut g, land), (true, false), "no fresh edge at the landing");
+        let after = polls(&mut g, land, 100.0);
+        assert!(after.iter().all(|&o| o.0));
+        assert!(after.iter().any(|&o| o.1), "L3 never pressed again after the landing");
+        // the game sprints again
+        assert!(polls(&mut g, RUN, 200.0).iter().all(|&o| o == (true, true)));
+    }
+
+    #[test]
+    fn a_long_fall_does_not_spend_the_give_up_time() {
+        let mut g = SprintGesture::new();
+        let detent = In { click_mode: false, sprinting: false, ..RUN };
+        polls(&mut g, detent, 200.0);
+        assert_eq!(poll(&mut g, In { sprinting: true, ..detent }), (true, true));
+        // 3 s in the air: held, never blipped
+        assert!(polls(&mut g, In { detailed: FALL, ..detent }, 3_000.0).iter().all(|&o| o == (true, true)));
+        // on the ground the blips start with a release, the give-up waits 1.5 s from here
+        let ground = polls(&mut g, In { detailed: STAND, ..detent }, 1_000.0);
+        assert_eq!(ground[0], (true, false));
+        assert!(ground.iter().filter(|o| !o.1).count() > 6, "no re-entry blips after the landing");
+        assert!(ground.iter().all(|o| o.0));
+    }
+
+    #[test]
+    fn letting_go_in_the_air_stops_the_sprint_once_landed() {
+        let mut g = SprintGesture::new();
+        let detent = In { click_mode: false, ..RUN };
+        polls(&mut g, detent, 300.0);
+        polls(&mut g, In { full: false, detailed: JUMP, sprinting: false, ..detent }, 300.0);
+        polls(&mut g, In { full: false, detailed: LAND, sprinting: false, ..detent }, 200.0);
+        assert_eq!(poll(&mut g, In { full: false, detailed: STAND, sprinting: false, ..detent }), (false, false));
+    }
+
+    #[test]
+    fn on_the_ground_the_click_latch_still_falls() {
+        let mut g = sprinting_by_click();
+        let rest = polls(&mut g, In { full: false, ..RUN }, 200.0);
+        assert!(!rest.last().unwrap().0, "a thumb at rest on the ground kept the sprint");
+        assert!(!poll(&mut g, RUN).0, "the latch came back without a click");
+        // and a crouch on the ground drops it at once
+        let mut g = sprinting_by_click();
+        assert!(!poll(&mut g, In { crouch: true, ..RUN }).0);
+    }
+
+    #[test]
+    fn each_exit_gets_its_own_give_up_time() {
+        let mut g = sprinting_by_click();
+        // two dashes, 1 s each without the sprint, the sprint reached in between: no give-up on the second
+        for _ in 0..2 {
+            let out = polls(&mut g, In { sprinting: false, ..RUN }, 1_000.0);
+            assert!(out.iter().any(|o| !o.1));
+            polls(&mut g, RUN, 100.0);
+        }
+        let out = polls(&mut g, In { sprinting: false, ..RUN }, 1_000.0);
+        assert!(out.iter().any(|o| !o.1), "the give-up time ran out across exits");
+    }
+}
