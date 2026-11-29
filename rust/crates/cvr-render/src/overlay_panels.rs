@@ -2840,11 +2840,13 @@ ON  - rifles, shotguns and sniper rifles point along the line from the weapon
         cvr_settings::hand_smoothing::set_percent(smoothing);
         changed = true;
     }
+    // ui::tooltip's text is a printf format: every percent sign is written %% (a lone "% t" read a missing argument
+    // and crashed the game as soon as the VR menu recorded this page).
     ui::tooltip(
         c"How much the hands and the weapon trail the controllers, for every weapon at once.
-100 % - (default) the port's own smoothing: about 40 ms on rifles and pistols,
-        50 ms on shotguns, 100 ms on sniper rifles.
-Lower - the weapon follows the controller more tightly; 0 % turns the smoothing off
+100 %% - (default) the port's own smoothing: about 40 ms on rifles and pistols,
+         50 ms on shotguns, 100 ms on sniper rifles.
+Lower - the weapon follows the controller more tightly; 0 %% turns the smoothing off
         (the hands show every small tremor). Higher - smoother and slower.",
     );
 
