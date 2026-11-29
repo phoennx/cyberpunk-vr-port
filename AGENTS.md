@@ -76,8 +76,10 @@ were traced in the code on 2026-11-29 (game 2.5, mod 0.2.6).
      `xr_hand_lerp_sniper` **10 (~100 ms, clearly visible)**, `xr_hand_lerp_melee` 35. A class rate of 0 falls back to
      `xr_hand_lerp_speed`; `xr_hand_lerp_speed` 0 turns the filter off. Values are clamped to 0..100.
    - Under frame generation the rate is multiplied by `xr_hand_lerp_framegen_scale` (1.10; 0 bypasses the filter).
-   - These keys are only in `vrport.ini` (parsed in `cvr-settings` `live_controls.rs` and the C++
-     `src/Core/LiveControlsParse.cpp`); there is no VR menu or F10 slider for them yet.
+   - The per-class keys are only in `vrport.ini` (parsed in `cvr-settings` `live_controls.rs` and the C++
+     `src/Core/LiveControlsParse.cpp`). On this fork, `feature/hand-smoothing-slider` adds one overlay slider over
+     all of them, `xr_hand_smoothing` (`cvr_settings::hand_smoothing`, Controls tab, 0-200 %, default 100): each
+     class's rate is divided by the percent, so 0 turns the filter off.
 2. **The two-handed steer** (`rust/crates/cvr-rig/src/vrik/two_hand.rs`, `update_support`). The classic steer
    (`xr_two_hand_aim` 1/2) has its own low-pass, `CyberpunkVR_TwoHandAimTau`, scaled by the leverage; upstream 0.2.6
    set it to **0 (off)**, because the controllers already come through the hand filter. The fork's direct mode
