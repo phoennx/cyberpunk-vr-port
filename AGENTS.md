@@ -158,6 +158,10 @@ layer first.
   branch from `main`, then merged into `all-features` (never reset or force-pushed); build and deploy from
   `all-features`. Upstream PRs never come from `all-features`: they cherry-pick the feature's commits onto a clean
   branch from `upstream/main`.
+- **Fork feature list:** every feature or fix added on a `feature/<name>` branch gets its entry in `FORK_FEATURES.md`
+  (fork only, on `main`): a row in the overview table (option, menu location, default, live-test state) and a section
+  saying what the player sees and which code it touches. Update the entry when the feature changes, is merged into
+  `all-features-latest`, is confirmed live or goes upstream.
 - Do not commit build outputs (`build/`, `dist/`, `rust/target/`), game files, saves, captures or logs that contain
   personal paths.
 
