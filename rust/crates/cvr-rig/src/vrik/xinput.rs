@@ -6,7 +6,7 @@
 //! C++ file's, kept there beside the exports and the registration; what follows is the same code, statement for
 //! statement. What the merge asks of the rest of the plugin comes through src/Hooks/InputServices.cpp.
 use super::cyberware::{cvr_cyberware_publish_grips, cvr_cyberware_selected_kind};
-use super::env::{g_VRBind, g_VRLocomotionState, g_isInVehicle, log};
+use super::env::{g_VRBind, g_VRLocomotionDetailed, g_VRLocomotionState, g_isInVehicle, log};
 use super::gestures::cvr_gestures_publish_input;
 use super::weapon_arm::cvr_anim_is_head_aim_weapon_active;
 use super::wheel_grab::{cvr_anim_wheel_gamepad_steer, cvr_anim_wheel_steer_input};
@@ -17,6 +17,7 @@ use cvr_input::handedness::{mirrored_buttons, trades_buttons, trades_sticks};
 use cvr_input::psvr2::SenseSystemButton;
 use cvr_input::scanner::{ScannerRequest, SCANNER_HAND_PHYSICS};
 use cvr_input::secondary::GameplaySecondary;
+use cvr_input::sprint::{SprintFrame, SprintGesture, SprintTiming};
 use cvr_input::stick::{analog_axis, at_full_travel, full_input, use_analog_movement, StickPulse};
 use cvr_input::trigger::{FingerAction, FingerButton};
 use cvr_input::wheel_hold::WheelHold;
@@ -388,15 +389,9 @@ struct Merge {
     dual_rapid: DualWieldRapidFire,
     nav_armed_dir: i32,
     walking: bool,
-    detent_ms: f64,
-    phase_ms: f64,
-    ask_ms: f64,
-    gave_up: bool,
+    sprint: SprintGesture,
     sprint_qpc: i64,
     clicks_seen: i32,
-    click_sprint: bool,
-    pushed_since_click: bool,
-    rest_ms: f64,
     lt_zoom_was: bool,
     next_step_ms: u64,
     crouch_pulse: StickPulse,
@@ -1110,73 +1105,34 @@ pub unsafe extern "C" fn cvr_xinput_merge(user: u32, state: *mut XState, real_re
         let crouched = loco == 1 || loco == 12 || loco == 13;
         let crouch_blocks = (CyberpunkVR_SprintFromCrouch == 0 && crouched) || super::xr_calls::physical_crouch_requested();
         let full_forward = at_full_travel(ly_detent, analog_movement, full, false);
-        let detent = full_forward && !g_isInVehicle && !crouch_blocks;
-        if detent {
-            m.detent_ms += dt_ms;
-        } else {
-            m.detent_ms = 0.0;
-        }
-        let hold_ms = if CyberpunkVR_SprintHoldMs >= 0 { CyberpunkVR_SprintHoldMs as f64 } else { 200.0 };
-        let mut want = detent && m.detent_ms >= hold_ms;
-        {
-            const CLICK_WAIT_MS: f64 = 600.0;
-            const CLICK_REST_MS: f64 = 100.0;
-            let clicks = core::ptr::read_volatile(core::ptr::addr_of!(CyberpunkVR_LeftStickClicks));
-            let clicked = m.clicks_seen >= 0 && clicks != m.clicks_seen;
-            m.clicks_seen = clicks;
-            if lc.sprint_mode == 1 {
-                let pushed = if analog_movement { full_forward } else { lx * lx + ly * ly > 1e-4 };
-                if clicked && !m.click_sprint {
-                    m.click_sprint = true;
-                    m.pushed_since_click = false;
-                    m.rest_ms = 0.0;
-                }
-                if pushed {
-                    m.pushed_since_click = true;
-                    m.rest_ms = 0.0;
-                } else {
-                    m.rest_ms += dt_ms;
-                }
-                if g_isInVehicle || crouch_blocks || m.rest_ms > if m.pushed_since_click { CLICK_REST_MS } else { CLICK_WAIT_MS } {
-                    m.click_sprint = false;
-                }
-                want = m.click_sprint && pushed;
-            } else {
-                m.click_sprint = false;
-            }
-        }
-        let sprint_flag = g_VRSprintActive;
-        let have_feedback = sprint_flag >= 0;
-        let sprinting = have_feedback && sprint_flag != 0;
+        let clicks = core::ptr::read_volatile(core::ptr::addr_of!(CyberpunkVR_LeftStickClicks));
+        let clicked = m.clicks_seen >= 0 && clicks != m.clicks_seen;
+        m.clicks_seen = clicks;
+        // The jump, the fall and the landing (cvr_input::sprint): pushed by the VRIK Lua's state push.
+        let detailed = g_VRLocomotionDetailed;
+        let want = m.sprint.want(&SprintFrame {
+            dt_ms,
+            full_forward,
+            pushed: if analog_movement { full_forward } else { lx * lx + ly * ly > 1e-4 },
+            clicked,
+            click_mode: lc.sprint_mode == 1,
+            vehicle: g_isInVehicle,
+            crouch_blocks,
+            detailed,
+            hold_ms: if CyberpunkVR_SprintHoldMs >= 0 { CyberpunkVR_SprintHoldMs as f64 } else { 200.0 },
+        });
         if swim.water {
             want_sprint = cvr_cpp_swimming_sprint_input(want);
-            m.phase_ms = 0.0;
-            m.ask_ms = 0.0;
-            m.gave_up = false;
-        } else if !want {
-            want_sprint = false;
-            m.phase_ms = 0.0;
-            m.ask_ms = 0.0;
-            m.gave_up = false;
-        } else if !have_feedback || sprinting || m.gave_up {
-            want_sprint = true;
-            m.phase_ms = 0.0;
+            m.sprint.reset_drive();
         } else {
-            m.ask_ms += dt_ms;
-            let give_up = if CyberpunkVR_SprintGiveUpMs > 0 { CyberpunkVR_SprintGiveUpMs as f64 } else { 1500.0 };
-            if m.ask_ms > give_up {
-                m.gave_up = true;
-                want_sprint = true;
-            } else {
-                let hold = if CyberpunkVR_SprintPulseMs > 0 { CyberpunkVR_SprintPulseMs as f64 } else { 240.0 };
-                let gap = if CyberpunkVR_SprintGapMs > 0 { CyberpunkVR_SprintGapMs as f64 } else { 60.0 };
-                m.phase_ms += dt_ms;
-                let period = hold + gap;
-                while m.phase_ms >= period {
-                    m.phase_ms -= period;
-                }
-                want_sprint = m.phase_ms < hold;
-            }
+            let sprint_flag = g_VRSprintActive;
+            let timing = SprintTiming {
+                pulse_ms: if CyberpunkVR_SprintPulseMs > 0 { CyberpunkVR_SprintPulseMs as f64 } else { 240.0 },
+                gap_ms: if CyberpunkVR_SprintGapMs > 0 { CyberpunkVR_SprintGapMs as f64 } else { 60.0 },
+                give_up_ms: if CyberpunkVR_SprintGiveUpMs > 0 { CyberpunkVR_SprintGiveUpMs as f64 } else { 1500.0 },
+            };
+            let sprinting = if sprint_flag >= 0 { Some(sprint_flag != 0) } else { None };
+            want_sprint = m.sprint.drive(want, sprinting, detailed, dt_ms, &timing);
         }
     }
     {

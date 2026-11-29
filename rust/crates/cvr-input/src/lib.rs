@@ -1144,5 +1144,193 @@ pub mod cyberware_hold {
         }
     }
 }
+pub mod sprint {
+    //! THE SPRINT GESTURE (cvr-rig xinput.rs drives it): the left stick held at its stop, or the stick's click
+    //! (lc.sprint_mode 1), becomes a held L3 for the game's ToggleSprint, with a brief release so a game that left the
+    //! sprint (a dash, a jump, ADS) sees a fresh press. Kept here, free of the game, so the jump cases are tested.
+    //!
+    //! A JUMP. The game leaves the sprint on the jump (SprintEvents.OnForcedExit, vrport_no_anims.reds) and cannot take
+    //! it back before it lands. Two things used to lose it for good: the click's latch fell when the thumb slipped off
+    //! the stop for 100 ms or the head dipped (the physical crouch) as A was pressed, and the re-entry blips spent the
+    //! give-up time in the air, so a long fall ended in a plain hold the game never sees as a press. Now a sprint
+    //! asked for at the take-off is kept through the jump and the landing, the give-up clock waits for the ground, and
+    //! the touch-down releases L3 once so the next hold is the edge the game needs.
+
+    /// gamePSMDetailedLocomotionStates in the air: Fall (14), AirThrusters, AirHover, SuperheroFall, Jump, DoubleJump,
+    /// ChargeJump, HoverJump, DodgeAir (22). The plain locomotion value reports all of them as Default.
+    pub fn airborne(detailed: i32) -> bool {
+        (14..=22).contains(&detailed)
+    }
+    /// RegularLand (23) .. SuperheroLandRecovery (28).
+    pub fn landing(detailed: i32) -> bool {
+        (23..=28).contains(&detailed)
+    }
+
+    /// One poll's inputs to the gesture.
+    #[derive(Clone, Copy, Debug, Default, PartialEq)]
+    pub struct SprintFrame {
+        pub dt_ms: f64,
+        /// The stick at its forward stop (stick::at_full_travel).
+        pub full_forward: bool,
+        /// The click mode's push: the stop with analog movement, any push otherwise.
+        pub pushed: bool,
+        /// The stick's click was released since the last poll (CyberpunkVR_LeftStickClicks moved).
+        pub clicked: bool,
+        pub click_mode: bool,
+        pub vehicle: bool,
+        /// A crouch, or a physical crouch asked for, which no sprint survives.
+        pub crouch_blocks: bool,
+        /// gamePSMDetailedLocomotionStates, negative unknown.
+        pub detailed: i32,
+        /// CyberpunkVR_SprintHoldMs: how long the stop is held before it sprints.
+        pub hold_ms: f64,
+    }
+
+    /// The re-entry blip's timings (CyberpunkVR_SprintPulseMs, SprintGapMs, SprintGiveUpMs).
+    #[derive(Clone, Copy, Debug, PartialEq)]
+    pub struct SprintTiming {
+        pub pulse_ms: f64,
+        pub gap_ms: f64,
+        pub give_up_ms: f64,
+    }
+
+    #[derive(Clone, Copy, Debug, Default, PartialEq)]
+    pub struct SprintGesture {
+        detent_ms: f64,
+        click: bool,
+        pushed_since_click: bool,
+        rest_ms: f64,
+        wanted: bool,
+        phase_ms: f64,
+        ask_ms: f64,
+        gave_up: bool,
+        in_air: bool,
+        release_ms: f64,
+    }
+
+    impl SprintGesture {
+        /// After a click the stick has this long to be pushed, and once pushed it may rest this long.
+        pub const CLICK_WAIT_MS: f64 = 600.0;
+        pub const CLICK_REST_MS: f64 = 100.0;
+
+        pub const fn new() -> SprintGesture {
+            SprintGesture {
+                detent_ms: 0.0,
+                click: false,
+                pushed_since_click: false,
+                rest_ms: 0.0,
+                wanted: false,
+                phase_ms: 0.0,
+                ask_ms: 0.0,
+                gave_up: false,
+                in_air: false,
+                release_ms: 0.0,
+            }
+        }
+
+        /// Whether the player asks for the sprint this poll.
+        pub fn want(&mut self, f: &SprintFrame) -> bool {
+            let jumping = airborne(f.detailed) || landing(f.detailed);
+            // A sprint asked for at the take-off is the player's until the jump is over: a thumb off the stop or a
+            // reflex dip of the head while A goes down is not a request to stop. Not in a vehicle.
+            let carry = jumping && self.wanted && !f.vehicle;
+            let detent = f.full_forward && !f.vehicle && !f.crouch_blocks;
+            if detent {
+                self.detent_ms += f.dt_ms;
+            } else if !carry {
+                self.detent_ms = 0.0;
+            }
+            let mut want = detent && self.detent_ms >= f.hold_ms;
+            if f.click_mode {
+                if f.clicked && !self.click {
+                    self.click = true;
+                    self.pushed_since_click = false;
+                    self.rest_ms = 0.0;
+                }
+                if f.pushed {
+                    self.pushed_since_click = true;
+                    self.rest_ms = 0.0;
+                } else if jumping {
+                    // the rest is counted from the landing's end
+                    self.rest_ms = 0.0;
+                } else {
+                    self.rest_ms += f.dt_ms;
+                }
+                let limit = if self.pushed_since_click { Self::CLICK_REST_MS } else { Self::CLICK_WAIT_MS };
+                if f.vehicle || (f.crouch_blocks && !jumping) || self.rest_ms > limit {
+                    self.click = false;
+                }
+                want = self.click && (f.pushed || jumping);
+            } else {
+                self.click = false;
+            }
+            if carry {
+                want = true;
+            }
+            self.wanted = want;
+            want
+        }
+
+        /// L3 for the game this poll, from the player's `want` and the game's own sprint state (`sprinting`, None
+        /// when the game has not published one): held while the game sprints, else blipped until it does.
+        pub fn drive(&mut self, want: bool, sprinting: Option<bool>, detailed: i32, dt_ms: f64, t: &SprintTiming) -> bool {
+            let air = airborne(detailed);
+            let touched_down = self.in_air && !air;
+            self.in_air = air && want;
+            if !want {
+                self.reset_drive();
+                return false;
+            }
+            if sprinting == Some(true) {
+                // a sprint reached: the next exit gets its full give-up time again
+                self.phase_ms = 0.0;
+                self.ask_ms = 0.0;
+                self.gave_up = false;
+                self.release_ms = 0.0;
+                return true;
+            }
+            if sprinting.is_none() || self.gave_up {
+                self.phase_ms = 0.0;
+                return true;
+            }
+            if air {
+                // nothing to re-enter before the ground: hold, and leave the give-up clock alone
+                self.phase_ms = 0.0;
+                self.ask_ms = 0.0;
+                return true;
+            }
+            if touched_down {
+                self.release_ms = t.gap_ms.max(1.0);
+                self.phase_ms = 0.0;
+            }
+            if self.release_ms > 0.0 {
+                self.release_ms -= dt_ms;
+                return false;
+            }
+            self.ask_ms += dt_ms;
+            if self.ask_ms > t.give_up_ms {
+                self.gave_up = true;
+                return true;
+            }
+            self.phase_ms += dt_ms;
+            let period = t.pulse_ms + t.gap_ms;
+            if period > 0.0 {
+                while self.phase_ms >= period {
+                    self.phase_ms -= period;
+                }
+            }
+            self.phase_ms < t.pulse_ms
+        }
+
+        /// The blip's state forgotten (no sprint asked for, or the water's own sprint in charge).
+        pub fn reset_drive(&mut self) {
+            self.phase_ms = 0.0;
+            self.ask_ms = 0.0;
+            self.gave_up = false;
+            self.in_air = false;
+            self.release_ms = 0.0;
+        }
+    }
+}
 #[cfg(test)]
 mod tests;
