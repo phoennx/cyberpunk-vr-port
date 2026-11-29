@@ -157,7 +157,8 @@ Each hand is independent: hold the wheel with one and keep a gun in the other.
 
 ### 🔫 Weapons and combat
 
-- **Aim with the real gun** — bullets and projectiles leave the muzzle; shotgun spread stays spread.
+- **Aim with the real gun** — bullets and projectiles leave the muzzle; shotgun spread stays spread. *Hand smoothing*
+  (Controls tab, 100 % by default) sets how much the hands and the gun trail the controllers: lower is tighter.
 - **Recoil in the hands**, not the camera — every weapon kicks by its own amount.
 - **Two-handed grip** — the support hand steadies the aim and cuts the kick.
 - **Physical reload** — pull the magazine, push a new one home, rack the slide. All weapons tuned one by one,

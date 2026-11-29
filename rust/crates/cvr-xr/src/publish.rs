@@ -70,6 +70,8 @@ fn tuning() -> Tuning {
                 base
             }
         };
+        // xr_hand_smoothing (one slider for every class): 100 % keeps the class's rate, 0 % turns the filter off.
+        let speed = cvr_settings::hand_smoothing::scaled_rate(speed, cvr_settings::hand_smoothing::percent());
         Tuning {
             speed,
             framegen_scale: r(&*core::ptr::addr_of!(CyberpunkVR_HandLerpFramegenScale)),

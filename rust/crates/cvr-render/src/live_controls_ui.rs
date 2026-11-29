@@ -662,6 +662,7 @@ pub unsafe extern "C" fn cvr_persist_live_controls_ui_state(state: *const LiveCo
         c"xr_hand_lerp_framegen_scale=%.3f\n",
         g!(CyberpunkVR_HandLerpFramegenScale),
     );
+    o.f(c"xr_hand_smoothing=%.1f\n", cvr_settings::hand_smoothing::percent());
     o.u(
         c"xr_grade_mirror_mask=%X\n",
         g!(CyberpunkVR_GradeMirrorMask),
