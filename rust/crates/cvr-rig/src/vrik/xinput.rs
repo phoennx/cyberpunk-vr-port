@@ -391,6 +391,9 @@ struct Merge {
     nav_armed_dir: i32,
     walking: bool,
     sprint: SprintGesture,
+    /// The sprint's last logged (want, the game's sprint flag, airborne, landing, gave up) and how many lines so far.
+    sprint_said: (bool, i32, bool, bool, bool),
+    sprint_said_n: u32,
     sprint_qpc: i64,
     clicks_seen: i32,
     lt_zoom_was: bool,
@@ -1144,6 +1147,24 @@ pub unsafe extern "C" fn cvr_xinput_merge(user: u32, state: *mut XState, real_re
             };
             let sprinting = if sprint_flag >= 0 { Some(sprint_flag != 0) } else { None };
             want_sprint = m.sprint.drive(want, sprinting, detailed, dt_ms, &timing);
+            // Each change of the gesture's state, the first 200 a session: a sprint lost after a jump shows here as
+            // the step that never came (the game's flag back to 1 after the landing, or the give-up).
+            let said = (
+                want,
+                sprint_flag,
+                cvr_input::sprint::airborne(detailed),
+                cvr_input::sprint::landing(detailed),
+                m.sprint.gave_up(),
+            );
+            if said != m.sprint_said && m.sprint_said_n < 200 {
+                m.sprint_said = said;
+                m.sprint_said_n += 1;
+                log(&format!(
+                    "[sprint] want {} game {} detailed {} air {} land {} gave_up {} L3 {} full {} click_mode {}\n",
+                    want as i32, sprint_flag, detailed, said.2 as i32, said.3 as i32, said.4 as i32,
+                    want_sprint as i32, full_forward as i32, lc.sprint_mode
+                ));
+            }
         }
     }
     {

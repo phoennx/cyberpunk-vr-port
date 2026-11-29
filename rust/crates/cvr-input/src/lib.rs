@@ -1149,12 +1149,16 @@ pub mod sprint {
     //! (lc.sprint_mode 1), becomes a held L3 for the game's ToggleSprint, with a brief release so a game that left the
     //! sprint (a dash, a jump, ADS) sees a fresh press. Kept here, free of the game, so the jump cases are tested.
     //!
-    //! A JUMP. The game leaves the sprint on the jump (SprintEvents.OnForcedExit, vrport_no_anims.reds) and cannot take
-    //! it back before it lands. Two things used to lose it for good: the click's latch fell when the thumb slipped off
-    //! the stop for 100 ms or the head dipped (the physical crouch) as A was pressed, and the re-entry blips spent the
-    //! give-up time in the air, so a long fall ended in a plain hold the game never sees as a press. Now a sprint
-    //! asked for at the take-off is kept through the jump and the landing, the give-up clock waits for the ground, and
-    //! the touch-down releases L3 once so the next hold is the edge the game needs.
+    //! A JUMP. The game leaves the sprint on the jump (SprintEvents.OnExitToJump) but keeps its SprintToggled
+    //! condition, and SprintDecisions.EnterCondition takes the sprint back by itself once landed -- unless
+    //! sprintInputLock is set. SprintEvents.OnEnter sets that lock when ToggleSprint is held as the sprint starts
+    //! (always the case here: L3 is held through the sprint), and only a locomotion state's update with ToggleSprint
+    //! at 0 lifts it (LocomotionEventsTransition.ProcessSprintInputLock, game 2.5 locomotionTransitions). So L3 is let
+    //! go for the whole jump: the lock falls in the air and the landing resumes the sprint natively. If the game
+    //! dropped SprintToggled meanwhile (the stick under its 0.9 threshold at the touch-down), the blips after the
+    //! landing start with a fresh press. The click's latch is kept through the jump (a thumb slipping off the stop or
+    //! a reflex dip of the head as the jump is asked for is not a request to stop), and the give-up clock waits for
+    //! the ground.
 
     /// gamePSMDetailedLocomotionStates in the air: Fall (14), AirThrusters, AirHover, SuperheroFall, Jump, DoubleJump,
     /// ChargeJump, HoverJump, DodgeAir (22). The plain locomotion value reports all of them as Default.
@@ -1205,7 +1209,6 @@ pub mod sprint {
         ask_ms: f64,
         gave_up: bool,
         in_air: bool,
-        release_ms: f64,
     }
 
     impl SprintGesture {
@@ -1224,7 +1227,6 @@ pub mod sprint {
                 ask_ms: 0.0,
                 gave_up: false,
                 in_air: false,
-                release_ms: 0.0,
             }
         }
 
@@ -1272,7 +1274,8 @@ pub mod sprint {
         }
 
         /// L3 for the game this poll, from the player's `want` and the game's own sprint state (`sprinting`, None
-        /// when the game has not published one): held while the game sprints, else blipped until it does.
+        /// when the game has not published one): held while the game sprints, let go in the air, else blipped until
+        /// it sprints.
         pub fn drive(&mut self, want: bool, sprinting: Option<bool>, detailed: i32, dt_ms: f64, t: &SprintTiming) -> bool {
             let air = airborne(detailed);
             let touched_down = self.in_air && !air;
@@ -1281,31 +1284,30 @@ pub mod sprint {
                 self.reset_drive();
                 return false;
             }
+            if air {
+                // Let go, whatever the feedback says (a missed exit hook must not keep L3 held through the jump): the
+                // sprintInputLock falls (module comment) and the landing resumes the sprint by itself. The give-up
+                // clock waits for the ground.
+                self.phase_ms = 0.0;
+                self.ask_ms = 0.0;
+                return false;
+            }
+            if touched_down {
+                // L3 was up in the air, so the first blip is a fresh press; the give-up time starts here
+                self.phase_ms = 0.0;
+                self.ask_ms = 0.0;
+                self.gave_up = false;
+            }
             if sprinting == Some(true) {
                 // a sprint reached: the next exit gets its full give-up time again
                 self.phase_ms = 0.0;
                 self.ask_ms = 0.0;
                 self.gave_up = false;
-                self.release_ms = 0.0;
                 return true;
             }
             if sprinting.is_none() || self.gave_up {
                 self.phase_ms = 0.0;
                 return true;
-            }
-            if air {
-                // nothing to re-enter before the ground: hold, and leave the give-up clock alone
-                self.phase_ms = 0.0;
-                self.ask_ms = 0.0;
-                return true;
-            }
-            if touched_down {
-                self.release_ms = t.gap_ms.max(1.0);
-                self.phase_ms = 0.0;
-            }
-            if self.release_ms > 0.0 {
-                self.release_ms -= dt_ms;
-                return false;
             }
             self.ask_ms += dt_ms;
             if self.ask_ms > t.give_up_ms {
@@ -1328,7 +1330,11 @@ pub mod sprint {
             self.ask_ms = 0.0;
             self.gave_up = false;
             self.in_air = false;
-            self.release_ms = 0.0;
+        }
+
+        /// The blips ran out of time and L3 is held plainly (the log's diagnostic).
+        pub fn gave_up(&self) -> bool {
+            self.gave_up
         }
     }
 }
