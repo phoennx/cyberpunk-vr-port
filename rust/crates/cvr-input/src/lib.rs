@@ -1096,12 +1096,23 @@ pub mod cyberware_hold {
         blocked: bool,
         claimed: bool,
         fired: bool,
+        /// The chord fired during the stick's current press, cleared when the click is let go. `fired` lasts until
+        /// both the click and the grip are released, which never happens while the grip holds a weapon.
+        press_fired: bool,
     }
     impl CyberwareHold {
         pub const fn new() -> CyberwareHold {
-            CyberwareHold { last: 0, since: 0, grip: false, blocked: false, claimed: false, fired: false }
+            CyberwareHold { last: 0, since: 0, grip: false, blocked: false, claimed: false, fired: false, press_fired: false }
+        }
+        /// Whether the chord fired during the stick's current press. While the grip holds a two-handed weapon the
+        /// click is the chord's only once it fired; a shorter one stays the sprint's (cvr-xr input.rs, the deferred L3).
+        pub fn fired_this_press(&self) -> bool {
+            self.press_fired
         }
         pub fn step(&mut self, l3: bool, value: f32, r3: bool, allowed: bool, now: u64) -> ChordResult {
+            if !l3 {
+                self.press_fired = false;
+            }
             self.grip = value.is_finite() && if self.grip { value > 0.4 } else { value >= 0.7 };
             let interrupted = self.last == 0 || now < self.last || now - self.last > 250;
             self.last = now;
@@ -1133,6 +1144,7 @@ pub mod cyberware_hold {
             }
             if !self.fired && now.wrapping_sub(self.since) >= 500 {
                 self.fired = true;
+                self.press_fired = true;
                 return ChordResult { claimed: true, fire: true };
             }
             ChordResult { claimed: true, fire: false }

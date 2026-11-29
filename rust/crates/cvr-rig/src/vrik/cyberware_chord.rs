@@ -69,6 +69,14 @@ pub extern "C" fn cvr_cyberware_chord_update(l3: bool, grip: f32, r3: bool, inpu
     result.claimed
 }
 
+/// After cvr_cyberware_chord_update: whether the chord fired during the left stick's current press. cvr-xr input.rs
+/// asks it while the support hand holds a two-handed weapon by the grip, where every click meets a held grip: there
+/// only a click held to the chord's half second is the cyberware's, and a quick one stays the sprint's.
+#[no_mangle]
+pub extern "C" fn cvr_cyberware_chord_fired_this_press() -> bool {
+    CHORD.lock().unwrap_or_else(|p| p.into_inner()).fired_this_press()
+}
+
 /// Called by the game's input poll: delivers a fired chord as one direct key while this process owns the
 /// foreground; never types into another app.
 #[no_mangle]
