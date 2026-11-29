@@ -345,6 +345,7 @@ extern "C" {
     fn cvr_fingergrip_grip_from_fingers() -> bool;
     /// rust/crates/cvr-rig/src/vrik/cyberware_chord.rs.
     fn cvr_cyberware_chord_update(l3: bool, grip: f32, r3: bool, input_active: bool) -> bool;
+    fn cvr_cyberware_chord_fired_this_press() -> bool;
     /// The support hand holds the weapon two-handed (cvr-rig shared_globals.rs, set by two_hand.rs).
     static CyberpunkVR_TwoHandActive: i32;
     /// The game's menu mode (cvr-render cpp_services.rs), the lobby's world shown (menu_lobby.rs), the VR menu holding
@@ -671,7 +672,15 @@ pub unsafe extern "C" fn cvr_xr_sample_controllers(
         }
         // THE DEFERRED L3 (sprint): emitted on a release no other owner used.
         let overlay_chord = cvr_settings::lc!(xrVrInterface) != 0 && ui[0].stick_click && right_clicked;
-        let other_owner = grenade_claim == 0 || scanner_claim || claim || overlay_chord || chord.dpad_used || cvr_input::modifier::SWIPE_USED_CLICK.load(Ordering::Relaxed);
+        // With the support hand on a two-handed weapon the left grip is always held, so every click starts the
+        // cyberware chord and the sprint-on-click (xr_sprint_mode 1) could never be had with the weapon held. There the
+        // chord owns the click only once it fired (held half a second); a quicker click is still the sprint's L3.
+        let chord_owns_click = if core::ptr::read_volatile(&raw const CyberpunkVR_TwoHandActive) != 0 {
+            claim && cvr_cyberware_chord_fired_this_press()
+        } else {
+            claim
+        };
+        let other_owner = grenade_claim == 0 || scanner_claim || chord_owns_click || overlay_chord || chord.dpad_used || cvr_input::modifier::SWIPE_USED_CLICK.load(Ordering::Relaxed);
         if owners.deferred.update(chord.left_stick_clicked, other_owner) {
             ctrl.buttons |= XB_LEFT_THUMB;
             CyberpunkVR_LeftStickClicks.fetch_add(1, Ordering::SeqCst);

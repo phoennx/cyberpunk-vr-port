@@ -750,3 +750,53 @@ mod sprint_jump {
         assert!(out.iter().any(|o| !o.1), "the give-up time ran out across exits");
     }
 }
+
+/// The support hand on a two-handed weapon keeps the left grip held, so every left stick click meets the cyberware
+/// chord. cvr-xr input.rs then gives the click to the chord only once it fired: a quick click is still the sprint's
+/// deferred L3, one held past half a second is the cyberware's and never also a sprint.
+#[test]
+fn two_handed_click_is_sprint_until_the_chord_fires() {
+    use crate::cyberware_hold::CyberwareHold;
+    use crate::scanner::DeferredLeftStickClick;
+    let mut chord = CyberwareHold::new();
+    let mut deferred = DeferredLeftStickClick::default();
+    // one poll: (the sprint's L3 emitted, the chord fired)
+    let mut step = |l3: bool, grip: f32, now: u64| {
+        let r = chord.step(l3, grip, false, true, now);
+        let owns = r.claimed && chord.fired_this_press();
+        (deferred.update(l3, owns), r.fire)
+    };
+    // the grip closes on the fore-end and stays held throughout
+    let mut t = 1_000;
+    assert_eq!(step(false, 1.0, t), (false, false));
+    // a quick click: claimed by the chord but never fired, so the sprint gets it
+    for _ in 0..10 {
+        t += 20;
+        assert_eq!(step(true, 1.0, t), (false, false));
+    }
+    t += 20;
+    assert_eq!(step(false, 1.0, t), (true, false));
+    // a fresh chord needs a fresh grip (unchanged): release it, close it again
+    t += 20;
+    assert_eq!(step(false, 0.0, t), (false, false));
+    t += 20;
+    assert_eq!(step(false, 1.0, t), (false, false));
+    // held past half a second: the cyberware fires, and its release is no sprint
+    let mut fired = false;
+    for _ in 0..30 {
+        t += 20;
+        let (sprint, fire) = step(true, 1.0, t);
+        assert!(!sprint);
+        fired |= fire;
+    }
+    assert!(fired);
+    t += 20;
+    assert_eq!(step(false, 1.0, t), (false, false));
+    // the next quick click with the grip still held is the sprint's again
+    for _ in 0..5 {
+        t += 20;
+        assert_eq!(step(true, 1.0, t), (false, false));
+    }
+    t += 20;
+    assert_eq!(step(false, 1.0, t), (true, false));
+}
