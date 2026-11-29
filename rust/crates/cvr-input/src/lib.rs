@@ -1332,7 +1332,7 @@ pub mod sprint {
             self.in_air = false;
         }
 
-        /// The blips ran out of time and L3 is held plainly (the log's diagnostic).
+        /// The blips ran out of time and L3 is held plainly.
         pub fn gave_up(&self) -> bool {
             self.gave_up
         }
