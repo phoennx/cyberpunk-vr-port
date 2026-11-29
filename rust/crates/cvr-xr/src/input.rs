@@ -345,6 +345,8 @@ extern "C" {
     fn cvr_fingergrip_grip_from_fingers() -> bool;
     /// rust/crates/cvr-rig/src/vrik/cyberware_chord.rs.
     fn cvr_cyberware_chord_update(l3: bool, grip: f32, r3: bool, input_active: bool) -> bool;
+    /// The support hand holds the weapon two-handed (cvr-rig shared_globals.rs, set by two_hand.rs).
+    static CyberpunkVR_TwoHandActive: i32;
     /// The game's menu mode (cvr-render cpp_services.rs), the lobby's world shown (menu_lobby.rs), the VR menu holding
     /// the buttons (cvr-rig vr_menu).
     fn GetMenuMode() -> i32;
@@ -659,7 +661,12 @@ pub unsafe extern "C" fn cvr_xr_sample_controllers(
         let claim = cvr_cyberware_chord_update(chord.left_stick_clicked, ctrl.left_grip, right_clicked,
             f.gameplay_active && !scanner_claim && grenade_claim < 0);
         if claim {
-            ctrl.left_grip = 0.0;
+            // The support hand on a two-handed weapon keeps its grip: cvr-rig two_hand.rs holds the fore-end on that
+            // grip (shared[155]), so zeroing it dropped the hand the moment the stick was pressed in. The grip is
+            // already held there, so leaving it brings no fresh press to the magazine and gesture consumers.
+            if core::ptr::read_volatile(&raw const CyberpunkVR_TwoHandActive) == 0 {
+                ctrl.left_grip = 0.0;
+            }
             ctrl.buttons &= !0x000f; // no D-pad from the same chord
         }
         // THE DEFERRED L3 (sprint): emitted on a release no other owner used.
