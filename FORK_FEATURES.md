@@ -1,189 +1,184 @@
-# Features du fork (phoennx)
+# Fork features (phoennx)
 
-Ce fichier liste tout ce que ce fork ajoute à CyberpunkVR Port (upstream :
-[dariulone/cyberpunk-vr-port](https://github.com/dariulone/cyberpunk-vr-port)), branche par branche. Il n'existe que
-sur le fork, comme `AGENTS.md`, et n'entre dans aucune PR upstream.
+This file lists everything this fork adds to CyberpunkVR Port (upstream:
+[dariulone/cyberpunk-vr-port](https://github.com/dariulone/cyberpunk-vr-port)), branch by branch. Like `AGENTS.md`, it
+exists only on the fork and never goes into an upstream PR.
 
-État au 2026-11-29, sur la base de l'upstream **0.2.6**.
+State as of 2026-11-29, on top of upstream **0.2.6**.
 
-## Organisation des branches
+## Branch layout
 
-| Branche | Rôle |
+| Branch | Role |
 |---|---|
-| `main` | Upstream 0.2.6 + les fichiers propres au fork (`AGENTS.md`, ce fichier). Point de départ des `feature/*`. |
-| `feature/<nom>` | Une feature ou un correctif par branche, partie de `main`. Source des futures PR upstream (cherry-pick sur une branche propre depuis `upstream/main`). |
-| `all-features` | Toutes les features d'avant 0.2.6 réunies (sans les trois dernières, voir le tableau plus bas). |
-| `all-features-latest` | `all-features` + upstream 0.2.6 + toutes les features. **C'est la build jouée et déployée.** |
+| `main` | Upstream 0.2.6 + the fork-only files (`AGENTS.md`, this file). Every `feature/*` starts here. |
+| `feature/<name>` | One feature or fix per branch, from `main`. Source of future upstream PRs (cherry-picked onto a clean branch from `upstream/main`). |
+| `all-features` | Every feature from before 0.2.6 (without the three latest ones, see the table below). |
+| `all-features-latest` | `all-features` + upstream 0.2.6 + every feature. **This is the build that is played and deployed.** |
 
-Toutes les options nouvelles sont **désactivées par défaut** (ou à une valeur neutre) : sans y toucher, le jeu se
-comporte comme l'upstream. Elles se règlent dans l'overlay F10 et le menu VR, et sont enregistrées dans
-`cyberpunkvrport\config\vrport.ini`.
+Every new option is **off by default** (or at a neutral value): left alone, the game behaves as upstream does. They
+are set in the F10 overlay and the VR menu, and saved in `cyberpunkvrport\config\vrport.ini`.
 
-## Vue d'ensemble
+## Overview
 
-| Branche | Option (`vrport.ini`) | Où dans le menu | Défaut | Testé en jeu |
+| Branch | Option (`vrport.ini`) | Menu location | Default | Tested in game |
 |---|---|---|---|---|
-| `feature/weapon-hold-grip` | `xr_weapon_hold_grip` | Weapon holsters > *Hold grip to keep the weapon* | off | oui (pistolet) |
-| `feature/reload-trigger-grab` | `xr_reload_trigger_grab` | Physical reload > *Magazine and slide with the trigger* | off | oui |
-| `feature/slide-grab-zone` | `xr_slide_grab_zone` | Physical reload > *Grab zone (slide, two hands)* | 100 % | oui |
-| `feature/swap-jump-dash` | `xr_swap_jump_dash` | Controls > *Swap jump and dash* | off | à faire |
-| `feature/arm-length` | `xr_arm_length_cm` | Hand IK Calibration > *Arm length* | 0 cm | oui (sauf le 3e commit, prise à deux mains) |
-| `feature/direct-two-hand-aim` | `xr_two_hand_direct` | Two-handed grip > *Aim between both hands* | off | oui |
-| `feature/hand-smoothing-slider` | `xr_hand_smoothing` | Controls > *Hand smoothing* | 100 % | à faire |
-| `feature/cyberware-chord-support-grip` | — (correctif) | — | — | à faire |
-| `feature/sprint-after-jump` | — (correctif) | — | — | oui |
-| `feature/sprint-two-hand-l3` | — (correctif) | — | — | à faire |
+| `feature/weapon-hold-grip` | `xr_weapon_hold_grip` | Weapon holsters > *Hold grip to keep the weapon* | off | yes (pistol) |
+| `feature/reload-trigger-grab` | `xr_reload_trigger_grab` | Physical reload > *Magazine and slide with the trigger* | off | yes |
+| `feature/slide-grab-zone` | `xr_slide_grab_zone` | Physical reload > *Grab zone (slide, two hands)* | 100 % | yes |
+| `feature/swap-jump-dash` | `xr_swap_jump_dash` | Controls > *Swap jump and dash* | off | pending |
+| `feature/arm-length` | `xr_arm_length_cm` | Hand IK Calibration > *Arm length* | 0 cm | yes (except the 3rd commit, two-hand grip) |
+| `feature/direct-two-hand-aim` | `xr_two_hand_direct` | Two-handed grip > *Aim between both hands* | off | yes |
+| `feature/hand-smoothing-slider` | `xr_hand_smoothing` | Controls > *Hand smoothing* | 100 % | pending |
+| `feature/cyberware-chord-support-grip` | — (fix) | — | — | pending |
+| `feature/sprint-after-jump` | — (fix) | — | — | yes |
+| `feature/sprint-two-hand-l3` | — (fix) | — | — | pending |
 
-Les sept premières sont dans `all-features` et `all-features-latest` ; `sprint-after-jump`, `sprint-two-hand-l3` et
-`hand-smoothing-slider` sont seulement dans `all-features-latest`. Aucune PR upstream n'a encore été ouverte.
+The first seven are in both `all-features` and `all-features-latest`; `sprint-after-jump`, `sprint-two-hand-l3` and
+`hand-smoothing-slider` are only in `all-features-latest`. No upstream PR has been opened yet.
 
 ---
 
-## Armes et mains
+## Weapons and hands
 
-### Garder l'arme tant que la gâchette de grip est serrée — `feature/weapon-hold-grip`
+### Keep the weapon while the grip is held — `feature/weapon-hold-grip`
 
-**Option :** `xr_weapon_hold_grip` (off par défaut).
+**Option:** `xr_weapon_hold_grip` (off by default).
 
-Activée, une arme dégainée avec le grip ne reste dans la main que tant que ce grip est serré : ouvrir la main range
-l'arme (la copie d'étui retourne à sa place, comme quand on rengaine à l'étui).
+When on, a weapon drawn with the grip stays in the drawing hand only while that grip is held: opening the hand puts the
+weapon away (the holster copy goes home, as a grip at the holster does).
 
-- Un dégainage relâché avant que l'arme du jeu n'arrive est rangé à son arrivée (dans les 3 s).
-- Une arme prise depuis la roue des armes reste en main jusqu'à ce que le grip soit serré puis relâché une fois.
-- Rien n'est rangé si le grip était occupé ailleurs (lancer armé, roue, grenade de ceinture, cigarette), en scène, en
-  véhicule, ou si ce grip vient justement de remettre l'arme à un étui.
-- Marche avec les étuis immersifs et les étuis simples.
+- A draw released before the game's weapon arrives is put away as it arrives (within 3 s).
+- A weapon taken from the weapon wheel stays until the grip is squeezed and released once.
+- Nothing is put away when the grip was busy elsewhere (a throw wound up, the wheel, a belt grenade, a cigarette), in a
+  scene or a vehicle, or when that grip just put the weapon back at a holster.
+- Works with the immersive and the simple holsters.
 
-Code : `cvr_settings::weapon_grip`, logique `HoldGrip` dans `mechanics/holster.rs` (5 tests unitaires).
+Code: `cvr_settings::weapon_grip`, `HoldGrip` logic in `mechanics/holster.rs` (5 unit tests).
 
-### Chargeur et culasse à la gâchette — `feature/reload-trigger-grab`
+### Magazine and slide with the trigger — `feature/reload-trigger-grab`
 
-**Option :** `xr_reload_trigger_grab` (off par défaut).
+**Option:** `xr_reload_trigger_grab` (off by default).
 
-Activée, la **gâchette** de la main libre (au lieu de son grip) prend le chargeur (en place, tombé, à la ceinture ou
-sur le corps), le tient jusqu'à ce qu'il soit enclenché, et saisit / arme la culasse ou le verrou de toutes les armes,
-comme le faisaient déjà les quelques armes configurées avec `grabWith = "trigger"`.
+When on, the free hand's **trigger** (instead of its grip) takes a magazine (seated, dropped, from the belt or the
+body), holds it until it is seated, and grabs and racks the slide or the bolt of every gun, as the few guns whose
+config says `grabWith = "trigger"` already did.
 
-- Le grip près de l'arme reste réservé à la prise à deux mains (qu'un grip sur la culasse déclenchait parfois par
-  erreur).
-- Culasse et chargeur partagent le même verrou : la pression qui enclenche l'un ne saisit pas l'autre.
-- Si la main de visée est libre, sa gâchette n'est pas envoyée au jeu (pas de visée) pendant qu'elle est au chargeur,
-  en tient un, ou est sur la culasse. En prise à deux mains, la gâchette garde la visée et ne prend rien.
+- The grip near the gun is left to the two-handed hold, which a grip at the slide used to start by mistake.
+- The slide and the magazine share one lock, so the squeeze that seated one does not take the other.
+- With the aim hand free, its trigger is kept from the game (no aiming) while it is at the seated magazine, holds one,
+  or is on the slide. In a two-handed hold the trigger keeps aiming and takes nothing.
 
-Code : `cvr_settings::reload_grab`.
+Code: `cvr_settings::reload_grab`.
 
-### Zone de saisie élargie (culasse et prise à deux mains) — `feature/slide-grab-zone`
+### Wider grab zone (slide and two-handed hold) — `feature/slide-grab-zone`
 
-**Option :** `xr_slide_grab_zone`, de 100 à 300 % (100 % par défaut = comportement d'origine).
+**Option:** `xr_slide_grab_zone`, 100 to 300 % (100 % by default = unchanged).
 
-Chaque arme saisit sa culasse dans son propre rayon (`previewRadius` de `reload_data.json` : 5 cm sur la plupart,
-5,5 à 8 cm sur quelques-unes), difficile à viser. Le curseur multiplie ce rayon sur toutes les armes : la saisie,
-l'aperçu de la pose de main, le repère de portée et l'arbitrage culasse / chargeur. Un chargeur plus proche de la
-main que la culasse reste pris en premier.
+Each gun takes its slide within its own radius (`previewRadius` in `reload_data.json`: 5 cm on most guns, 5.5 to 8 cm
+on a few), which is hard to hit. The slider multiplies that radius on every gun alike: the grab, the hand-pose
+preview, the reach marker and the slide / magazine arbitration. A magazine nearer to the hand than the slide is still
+taken first.
 
-Le second commit applique le même facteur au rayon de la prise à deux mains (`CyberpunkVR_TwoHandRadius`, 6 cm) :
-à 200 %, la prise se fait à 12 cm. Code : `cvr_settings::slide_grab`, `reach_radius()` dans
+The second commit applies the same factor to the two-handed hold's radius (`CyberpunkVR_TwoHandRadius`, 6 cm): at
+200 % the hold is taken from 12 cm. Code: `cvr_settings::slide_grab`, `reach_radius()` in
 `cvr-rig/src/vrik/two_hand.rs`.
 
-### Visée entre les deux mains — `feature/direct-two-hand-aim`
+### Aim between both hands — `feature/direct-two-hand-aim`
 
-**Option :** `xr_two_hand_direct` (off par défaut).
+**Option:** `xr_two_hand_direct` (off by default).
 
-En upstream, c'est la manette de la main d'arme qui vise ; la main de soutien n'ajoute qu'une correction, réduite par
-le bras de levier, avec une zone morte de 4°, un filtre de 0,12 s et un plafond de 60°. Mains côte à côte pour voir
-l'arme de profil, on dépasse ce plafond et l'arme reste pointée comme si une crosse la tenait.
+Upstream, the weapon hand's controller aims and the support hand only adds a steer, scaled by the leverage, with a 4°
+deadzone, a 0.12 s low-pass and a 60° ceiling. With both hands side by side to look at the gun in profile, that
+ceiling is passed and the gun stays pointed as if a stock held it.
 
-Activée, les fusils, fusils à pompe et fusils de précision (classes 2 à 4) pointent **sur la ligne entre la main
-d'arme et la main de soutien**, entièrement, à chaque frame, comme dans les autres jeux de tir VR. La main d'arme
-garde le roulis. Le ressort existant adoucit l'entrée et la sortie de la prise. Les pistolets ne changent pas, pas
-plus que le rayon de rupture, le recul et l'accroche de la main de soutien.
+When on, rifles, shotguns and precision rifles (classes 2 to 4) point **along the line from the weapon hand to the
+support hand**, fully, every frame, as in other VR shooters. The weapon hand keeps the roll. The existing spring eases
+the turn in and out as the hold closes and opens. Pistols are unchanged, as are the break radius, recoil and the
+support-hand weld.
 
-Code : `cvr_rig::two_hand_aim::direct_steer` (3 tests), `cvr_settings::two_hand_direct`.
+Code: `cvr_rig::two_hand_aim::direct_steer` (3 tests), `cvr_settings::two_hand_direct`.
 
-### Longueur des bras — `feature/arm-length`
+### Arm length — `feature/arm-length`
 
-**Option :** `xr_arm_length_cm`, de -15 à +10 cm (0 par défaut).
+**Option:** `xr_arm_length_cm`, -15 to +10 cm (0 by default).
 
-Les mains dessinées sont quelques centimètres devant les vraies : deux doigts qui se touchent dans la pièce
-apparaissent comme des mains qui se chevauchent. Le *Reach scale* existant ne règle pas ça (il met à l'échelle autour
-de la tête). Le curseur fait glisser chaque main **le long de son propre axe**, du poignet à l'articulation du majeur,
-là où `pose_hook.rs` construit la cible de la main (`arm.rs` `shift_hand_along_fingers`). Le bras, l'arme tenue, les
-étuis, les collisions, les lames et le volant suivent ; les menus, le pointeur laser et les gestes restent sur les
-vraies manettes.
+The drawn hands sit a few centimetres ahead of the real ones: two fingertips touching in the room show as hands
+sliding over each other. The existing *Reach scale* cannot fix that (it scales about the head). The slider moves each
+hand **along its own axis**, from the wrist to the middle finger's knuckle, where `pose_hook.rs` builds the hand target
+(`arm.rs` `shift_hand_along_fingers`). The arm, the held weapon, holsters, hand collision, blades and the wheel grab
+follow; menus, the laser pointer and gestures stay on the real controllers.
 
-- Premier essai (axe -Z du grip) abandonné après test en jeu : les mains montaient et descendaient.
-- Troisième commit (`6fa0c0d6`, pas encore testé en jeu) : la prise à deux mains cherche aussi la main de soutien là
-  où elle est dessinée, sinon le garde-main l'attrapait à quelques centimètres de sa position visible.
+- The first attempt (along the grip's -Z) was dropped after a live test: the hands moved up and down.
+- The third commit (`6fa0c0d6`, not tested live yet): the two-handed hold also looks for the support hand where it is
+  drawn; otherwise the foregrip caught it a few centimetres away from where it showed.
 
-Code : `cvr_settings::arm_length`.
+Code: `cvr_settings::arm_length`.
 
-### Curseur de lissage des mains — `feature/hand-smoothing-slider`
+### Hand smoothing slider — `feature/hand-smoothing-slider`
 
-**Option :** `xr_hand_smoothing`, de 0 à 200 % (100 % par défaut = comportement d'origine). Onglet Controls.
+**Option:** `xr_hand_smoothing`, 0 to 200 % (100 % by default = unchanged). Controls tab.
 
-Le filtre des mains (`cvr-xr/src/publish.rs`, `Filters::smooth`) suit chaque manette avec un retard d'environ
-`1 / rate` : ~40 ms sur pistolets et fusils, ~50 ms sur fusils à pompe, ~100 ms sur fusils de précision. Ces taux
-n'étaient réglables qu'un par un dans `vrport.ini`. Le curseur règle toutes les classes à la fois : le taux de chaque
-classe est divisé par le pourcentage. 50 % divise le retard par deux, **0 % coupe le filtre**, 200 % le double. Les
-clés par classe continuent de marcher en dessous.
+The hand filter (`cvr-xr/src/publish.rs`, `Filters::smooth`) follows each controller with a lag of about `1 / rate`:
+~40 ms on pistols and rifles, ~50 ms on shotguns, ~100 ms on precision rifles. Those rates were only reachable one by
+one in `vrport.ini`. The slider sets every class at once: each class's rate is divided by the percent. 50 % halves
+every lag, **0 % turns the filter off**, 200 % doubles it. The per-class keys still work under it.
 
-Un correctif suit (`04ab1c6f`) : les `%` de l'infobulle faisaient planter le jeu (voir la section *Overlay text is a
-printf format* d'`AGENTS.md`). Code : `cvr_settings::hand_smoothing::scaled_rate` (4 tests).
+A follow-up fix (`04ab1c6f`): the `%` signs in the tooltip crashed the game (see *Overlay text is a printf format* in
+`AGENTS.md`). Code: `cvr_settings::hand_smoothing::scaled_rate` (4 tests).
 
 ---
 
-## Déplacements et commandes
+## Movement and controls
 
-### Inverser saut et dash — `feature/swap-jump-dash`
+### Swap jump and dash — `feature/swap-jump-dash`
 
-**Option :** `xr_swap_jump_dash` (off par défaut).
+**Option:** `xr_swap_jump_dash` (off by default).
 
-Le jeu n'a pas d'association manette pour ces deux actions en VR (c'est le port qui les fabrique), donc le menu
-*Key Bindings* du jeu ne peut pas les échanger. Activée, à pied :
+The game has no controller binding for either action in VR (the port makes both itself), so the game's *Key Bindings*
+menu cannot trade them. When on, on foot:
 
-- **stick droit poussé en butée vers le haut = saut**, tenu tant que le stick reste en butée (saut maintenu, seconde
-  poussée pour le double saut) ;
-- **A = dash**, au moment de l'appui.
+- **right stick pushed up to the stop = jump**, held as long as the stick stays there (a held jump, a second push for
+  the double jump);
+- **A = dash**, on its press.
 
-Là où le dash est désactivé (voiture, menu, scanner, eau, écran d'appareil, caméra), avec une popup ouverte (le
-téléphone prend A) et sur une échelle, A et le stick gardent leur rôle normal. Les invites à l'écran montrent les
-commandes échangées. Code : `cvr_settings::jump_dash`, `cvr-rig` `xinput.rs`, `cvr-input` `prompts::chord_part`.
+Wherever the dash is off (a car, a menu, the scanner, water, a device screen, a camera), with a popup up (the phone
+takes A) and on a ladder, A and the stick keep their usual role. The on-screen prompts show the traded controls. Code:
+`cvr_settings::jump_dash`, `cvr-rig` `xinput.rs`, `cvr-input` `prompts::chord_part`.
 
-### Le sprint survit au saut — `feature/sprint-after-jump`
+### The sprint survives a jump — `feature/sprint-after-jump`
 
-**Correctif, pas d'option.** Pour qui sprinte au clic L3 (`xr_sprint_mode` 1).
+**Fix, no option.** For players who sprint with the L3 click (`xr_sprint_mode` 1).
 
-Avant, chaque saut coupait le sprint jusqu'au clic suivant. Cause trouvée dans les scripts du jeu 2.5
-(`locomotionTransitions`) : `SprintEvents.OnEnter` pose `sprintInputLock` tant que `ToggleSprint` est maintenu, et
-seule une mise à jour avec `ToggleSprint` à 0 le lève ; L3 tenu pendant le saut gardait donc le verrou.
+Before, every jump ended the sprint until the next click. Root cause in the game 2.5 scripts
+(`locomotionTransitions`): `SprintEvents.OnEnter` sets `sprintInputLock` while `ToggleSprint` is held, and only an
+update with `ToggleSprint` at 0 lifts it; holding L3 through the jump kept the lock.
 
-Maintenant L3 est relâché pendant tout le saut ; à l'atterrissage, le jeu reprend le sprint de lui-même et le port
-relance un appui neuf avec un nouveau délai d'abandon. Le geste de sprint est déplacé dans `cvr_input::sprint`
-(testé). Confirmé en jeu.
+L3 is now released for the whole jump; on landing the game resumes the sprint by itself and the port starts a fresh
+press with a fresh give-up time. The sprint gesture moved into `cvr_input::sprint` (tested). Confirmed in game.
 
-### Clic L3 rapide = sprint avec une arme à deux mains — `feature/sprint-two-hand-l3`
+### A quick L3 click sprints with a two-handed weapon — `feature/sprint-two-hand-l3`
 
-**Correctif, pas d'option.** Contient aussi le correctif `cyberware-chord-support-grip` ci-dessous (mêmes lignes).
+**Fix, no option.** Also contains the `cyberware-chord-support-grip` fix below (same lines).
 
-En prise à deux mains, la main de soutien tient toujours le grip gauche, donc chaque clic L3 lançait l'accord
-cyberware (L3 + grip gauche, `cvr-rig` `cyberware_chord.rs`), qui s'emparait du clic : pas de sprint possible arme en
-main. Maintenant, tant que `CyberpunkVR_TwoHandActive`, l'accord ne prend le clic qu'une fois déclenché (maintenu une
-demi-seconde) ; un clic plus court reste le sprint. Sans prise à deux mains, rien ne change.
+In a two-handed hold the support hand always holds the left grip, so every L3 click started the cyberware chord (L3 +
+left grip, `cvr-rig` `cyberware_chord.rs`), which claimed the click: no sprint with the weapon held. Now, while
+`CyberpunkVR_TwoHandActive`, the chord owns the click only once it fired (held half a second); a quicker click is still
+the sprint. Without a two-handed hold nothing changes.
 
-Limite connue (déjà présente avant) : grip gardé serré en continu, l'accord ne se déclenche qu'une fois par prise.
+Known leftover (pre-existing): with the grip held continuously, the chord fires only once per grab.
 
-### La main de soutien garde l'arme pendant l'accord cyberware — `feature/cyberware-chord-support-grip`
+### The support hand keeps the weapon during the cyberware chord — `feature/cyberware-chord-support-grip`
 
-**Correctif, pas d'option.**
+**Fix, no option.**
 
-L'accord cyberware (clic du stick gauche avec le grip gauche serré) mettait le grip gauche à zéro dès qu'il prenait
-le clic ; la prise à deux mains lit ce grip, donc enfoncer le stick en tenant un fusil à deux mains faisait lâcher le
-garde-main. En prise à deux mains, le grip est désormais laissé tel quel.
+The cyberware chord (left stick click with the left grip held) zeroed the left grip as soon as it claimed the click;
+the two-handed hold reads that grip, so pressing the stick in while holding a long gun two-handed dropped the support
+hand off the fore-end. While the two-handed hold is active the grip is now left as it is.
 
 ---
 
-## Fichiers propres au fork sur `main`
+## Fork-only files on `main`
 
-- `AGENTS.md` réécrit pour les agents de code : carte du dépôt, build, tests, déploiement, sources de lissage des mains,
-  règle des `%` dans le texte de l'overlay, lecture d'un crash du jeu, workflow des branches du fork.
-- `FORK_FEATURES.md` : ce fichier.
+- `AGENTS.md`, rewritten for coding agents: repository map, build, tests, deploy, hand smoothing layers, the `%` rule
+  for overlay text, reading a game crash, the fork's branch workflow.
+- `FORK_FEATURES.md`: this file.
