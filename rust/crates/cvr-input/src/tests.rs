@@ -650,20 +650,19 @@ mod sprint_jump {
     #[test]
     fn click_latch_survives_a_slipping_thumb_and_a_dip_in_the_air() {
         let mut g = sprinting_by_click();
-        // take-off: the game leaves the sprint
+        // take-off: the game leaves the sprint, and L3 is let go so its sprintInputLock falls
         let air = In { detailed: JUMP, sprinting: false, ..RUN };
-        assert!(polls(&mut g, air, 100.0).iter().all(|&o| o == (true, true)));
+        assert!(polls(&mut g, air, 100.0).iter().all(|&o| o == (true, false)));
         // the thumb off the stop for 400 ms, and a reflex dip of the head
         let slipped = In { full: false, ..air };
-        assert!(polls(&mut g, slipped, 400.0).iter().all(|&o| o == (true, true)), "the latch fell in the air");
+        assert!(polls(&mut g, slipped, 400.0).iter().all(|&o| o == (true, false)), "the latch fell in the air");
         assert!(polls(&mut g, In { crouch: true, ..slipped }, 50.0).iter().all(|&o| o.0), "the dip cancelled it");
         polls(&mut g, In { detailed: FALL, ..slipped }, 300.0);
-        // touch-down, thumb back on the stop: one release, then the press the game needs
+        // touch-down, thumb back on the stop: L3 was up, so the first poll is already a fresh press
         let land = In { detailed: LAND, sprinting: false, ..RUN };
-        assert_eq!(poll(&mut g, land), (true, false), "no fresh edge at the landing");
+        assert_eq!(poll(&mut g, land), (true, true), "no fresh edge at the landing");
         let after = polls(&mut g, land, 100.0);
         assert!(after.iter().all(|&o| o.0));
-        assert!(after.iter().any(|&o| o.1), "L3 never pressed again after the landing");
         // the game sprints again
         assert!(polls(&mut g, RUN, 200.0).iter().all(|&o| o == (true, true)));
     }
@@ -674,13 +673,35 @@ mod sprint_jump {
         let detent = In { click_mode: false, sprinting: false, ..RUN };
         polls(&mut g, detent, 200.0);
         assert_eq!(poll(&mut g, In { sprinting: true, ..detent }), (true, true));
-        // 3 s in the air: held, never blipped
-        assert!(polls(&mut g, In { detailed: FALL, ..detent }, 3_000.0).iter().all(|&o| o == (true, true)));
-        // on the ground the blips start with a release, the give-up waits 1.5 s from here
+        // 3 s in the air: let go, never blipped
+        assert!(polls(&mut g, In { detailed: FALL, ..detent }, 3_000.0).iter().all(|&o| o == (true, false)));
+        // on the ground the blips start with a press, the give-up waits 1.5 s from here
         let ground = polls(&mut g, In { detailed: STAND, ..detent }, 1_000.0);
-        assert_eq!(ground[0], (true, false));
+        assert_eq!(ground[0], (true, true));
         assert!(ground.iter().filter(|o| !o.1).count() > 6, "no re-entry blips after the landing");
         assert!(ground.iter().all(|o| o.0));
+    }
+
+    #[test]
+    fn l3_is_let_go_in_the_air_even_if_the_sprint_exit_was_missed() {
+        // The feedback still says "sprinting" (an exit hook that did not fire): L3 held through the jump would keep
+        // the game's sprintInputLock, and the landing would never resume the sprint.
+        let mut g = sprinting_by_click();
+        assert!(polls(&mut g, In { detailed: JUMP, ..RUN }, 300.0).iter().all(|&o| o == (true, false)));
+        assert!(polls(&mut g, In { detailed: LAND, ..RUN }, 100.0).iter().all(|&o| o == (true, true)));
+    }
+
+    #[test]
+    fn a_landing_after_a_give_up_blips_again() {
+        let mut g = sprinting_by_click();
+        // the game refuses for longer than the give-up time: L3 held plainly
+        polls(&mut g, In { sprinting: false, ..RUN }, 2_000.0);
+        assert!(g.gave_up());
+        // a jump lets go, and the landing gets a fresh give-up time with its blips
+        polls(&mut g, In { detailed: JUMP, sprinting: false, ..RUN }, 300.0);
+        let ground = polls(&mut g, In { sprinting: false, ..RUN }, 1_000.0);
+        assert!(!g.gave_up());
+        assert!(ground.iter().any(|o| !o.1) && ground.iter().any(|o| o.1), "no blips after the landing");
     }
 
     #[test]
