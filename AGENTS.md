@@ -117,6 +117,14 @@ layer first.
   CRLF or let a tool rewrite a binary.
 - Engine addresses and layouts change between game patches. Do not hard-code a new address without the pattern or
   check the rest of the code uses; `docs/patchday-runbook.md` describes how addresses are moved to a new game build.
+- **Overlay text is a printf format.** In `rust/crates/cvr-render/src/ui.rs`, `ui::tooltip(text)` goes through
+  `set_tooltip(fmt, &[])` to the C runtime's formatter, and so do `ui::text`, `text_disabled`, `text_wrapped`,
+  `text_colored` and `set_tooltip` (ImGui slider formats such as `c"%.0f %%"` follow the same rule). Every literal percent sign must be written `%%`, and text that is not yours (a
+  path, a weapon or item name) goes in as a `%s` argument or through `ui::text_unformatted`. A lone `%` is not
+  harmless: on 2026-11-29 a tooltip reading "100 % - (default)" and "0 % turns the smoothing off" crashed the game
+  twice (EXCEPTION_ACCESS_VIOLATION reading 0x8 in `ucrtbase.dll`), because `% t` is a conversion that reads an
+  argument nobody passed. It crashed without the tooltip being hovered: the VR menu records every tooltip of the
+  page it mirrors. After adding UI text, grep it for a lone percent sign, e.g. `(^|[^%])%( |$|[^%sdfuixXcp.0-9lh+#*-])`.
 
 ## Reverse engineering
 
@@ -125,6 +133,18 @@ layer first.
   they crash IDA. Read raw bytes and decode them, and navigate with `get_xrefs_to`, `get_callers` and data reads.
   MCP calls can time out after about 1 s; check the connection before you assume a crash.
 - Write a finding down in `docs/` (dated file name, what was proven and how) when it will matter again.
+
+## Reading a game crash
+
+- The game writes each crash to `%LOCALAPPDATA%\REDEngine\ReportQueue\Cyberpunk2077-<date>-...\`: `stacktrace.txt`
+  (the exception and the address read), `report.txt`, and `Cyberpunk2077.dmp`. The port's own log is
+  `<game>\cyberpunkvrport\log\cyberpunkvrport.log` (the run before it is `cyberpunkvrport.prev.log`).
+- The fault is often in a system DLL (`ucrtbase.dll`, `ntdll.dll`) with no usable stack. Then read the dump's
+  exception record, the registers and the faulting thread's stack, map every value that falls inside
+  `cyberpunkvrport.dll` to an RVA, and resolve those RVAs with dbghelp (`SymFromAddr`, `SymGetLineFromAddr64`)
+  against the `cyberpunkvrport.pdb` next to the deployed DLL in the build tree (check that the DLL hashes match). A
+  register that points into `.rdata` names the string being formatted; that is how the tooltip crash above was found.
+- Two identical reports in a row after a deploy point at the newest change: check it first.
 
 ## Git and pull requests
 
