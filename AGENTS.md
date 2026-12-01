@@ -160,6 +160,13 @@ layer first.
   (fork only, on `main`): a row in the overview table (option, menu location, default, live-test state) and a section
   saying what the player sees and which code it touches. Update the entry when the feature changes, is merged into
   `all-features-latest`, is confirmed live or goes upstream.
+- **Upstream overlap check:** whenever upstream changes are pulled in (`git fetch upstream`, a merge of `upstream/main`
+  into `main` or `all-features-latest`), compare them with every entry of `FORK_FEATURES.md` before building, and
+  tell the user when upstream now does the same thing as one of the fork's features or fixes, or something close to
+  it: same behaviour, same setting name, same code path (for example a new hand-smoothing control, a two-handed aim
+  mode, a sprint or jump/dash change). Name the fork branch, the upstream commit and what overlaps, and ask whether
+  to keep, adapt or drop the fork's version; do not drop or rewrite a fork feature on your own. Also report when
+  upstream touched the same code as a fork feature without a conflict, since the merge may have changed its behaviour.
 - Do not commit build outputs (`build/`, `dist/`, `rust/target/`), game files, saves, captures or logs that contain
   personal paths.
 
