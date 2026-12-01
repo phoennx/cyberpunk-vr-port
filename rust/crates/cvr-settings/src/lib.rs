@@ -11,6 +11,7 @@ pub mod game_settings;
 pub mod hand_smoothing;
 pub mod hud_layout;
 pub mod json;
+pub mod desktop_window;
 pub mod launcher;
 pub mod launcher_dialog;
 pub mod two_hand_direct;
@@ -28,6 +29,7 @@ pub mod slide_grab;
 pub mod weapon_grip;
 pub mod arm_length;
 pub mod wheel_range;
+pub mod updater;
 
 use core::ffi::{c_char, c_void};
 pub use live_controls::LiveControlsValues;
