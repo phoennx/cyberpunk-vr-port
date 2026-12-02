@@ -257,6 +257,10 @@ Guidelines*.
   a sprint or jump/dash change). Name the fork branch, the upstream commit and what overlaps, and ask whether to keep,
   adapt or drop the fork's version; do not drop or rewrite a fork feature on your own. Also report when upstream
   touched the same code as a fork feature without a conflict, since the merge may have changed its behaviour.
+- **Keeping this file current:** after merging `upstream/main` into the fork, update this `AGENTS.md` (on `main`)
+  when the merge made something in it wrong or incomplete: a new crate, command, setting, file path, loader name,
+  toolchain version, test harness or build step. Change only what the merge made necessary, commit it on `main` as its
+  own commit and say so to the user.
 
 ## Debugging and Troubleshooting
 
